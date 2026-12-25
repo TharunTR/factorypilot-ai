@@ -1,0 +1,234 @@
+export type UserRole = "OPERATOR" | "SUPERVISOR" | "TECHNICIAN" | "FACTORY_ADMIN";
+
+export interface UserPublic {
+  id: string;
+  factory_id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  preferred_language: string;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  token_type: string;
+  expires_in_seconds: number;
+  user: UserPublic;
+}
+
+export interface MachinePublic {
+  id: string;
+  factory_id: string;
+  machine_code: string;
+  name: string;
+  category: string;
+  location_zone: string;
+  status: string;
+  keyterms: string[];
+  downtime_cost_per_hour_inr: number | null;
+  open_work_order_count: number;
+  total_work_order_count: number;
+  created_at: string;
+}
+
+export interface SystemStatus {
+  service: string;
+  version: string;
+  phase: string;
+  storage_mode: string;
+  sarvam_configured: boolean;
+  models: {
+    stt: string;
+    llm: string;
+    tts: string;
+  };
+}
+
+export interface ReadinessStatus {
+  status: string;
+  storage_mode: string;
+  database: string;
+  sarvam_configured: boolean;
+}
+
+export interface BreakdownExtraction {
+  machine_code_candidate: string | null;
+  reported_symptoms: string[];
+  reported_operating_status: string;
+  context_notes: string | null;
+  proposed_priority: string;
+  missing_fields: string[];
+  clarification_questions: string[];
+  uncertainty_flags: string[];
+}
+
+export interface ExtractionResponse {
+  extraction: BreakdownExtraction;
+  requires_clarification: boolean;
+  model: string;
+  request_id: string | null;
+  latency_ms: number;
+  cache_hit: boolean;
+  ai_notice: string;
+}
+
+export interface TranscriptionResponse {
+  transcript: string;
+  language_code: string | null;
+  language_probability: number | null;
+  mode: string;
+  model: string;
+  request_id: string | null;
+  latency_ms: number;
+  cache_hit: boolean;
+}
+
+export interface SpeakResponse {
+  text: string;
+  language_code: string;
+  model: string;
+  output_audio_codec: string;
+  audio_base64: string | null;
+  request_id: string | null;
+  latency_ms: number;
+  cache_hit: boolean;
+  fallback_used: boolean;
+  fallback_reason: string | null;
+}
+
+export interface ProductCheckResult {
+  product: string;
+  model: string;
+  ok: boolean;
+  latency_ms: number | null;
+  request_id: string | null;
+  detail: string;
+}
+
+export interface SmokeTestResponse {
+  sarvam_configured: boolean;
+  overall_ok: boolean;
+  results: ProductCheckResult[];
+}
+
+export interface DowntimeMetrics {
+  response_minutes: number | null;
+  repair_minutes: number | null;
+  total_downtime_minutes: number | null;
+  configured_hourly_rate_inr: number | null;
+  estimated_downtime_cost_inr: number | null;
+  estimation_note: string;
+}
+
+export interface StatusHistoryEntry {
+  previous_status: string | null;
+  new_status: string;
+  actor_id: string;
+  actor_name: string;
+  actor_role: UserRole;
+  reason: string;
+  timestamp: string;
+}
+
+export interface WorkOrderPublic {
+  id: string;
+  factory_id: string;
+  machine_id: string | null;
+  machine_code: string | null;
+  reporter_id: string;
+  reporter_name: string;
+  idempotency_key: string;
+  status: string;
+  input_mode: "TEXT" | "VOICE";
+  original_report_text: string;
+  original_language: string;
+  transcript_raw: string | null;
+  transcript_corrected: string | null;
+  reported_symptoms: string[];
+  reported_operating_status: string;
+  proposed_priority: string;
+  extraction_status: string;
+  ai_extracted: BreakdownExtraction | null;
+  missing_fields: string[];
+  clarification_questions: string[];
+  uncertainty_flags: string[];
+  duplicate_open_work_order_ids: string[];
+  recent_machine_history_count: number;
+  assigned_technician_id: string | null;
+  assigned_technician_name: string | null;
+  work_performed_summary: string | null;
+  verification_notes: string | null;
+  created_at: string;
+  closed_at: string | null;
+  downtime: DowntimeMetrics;
+  status_history: StatusHistoryEntry[];
+}
+
+export interface WorkOrderCreateResponse {
+  work_order: WorkOrderPublic;
+  duplicate_submission_prevented: boolean;
+  open_issue_warning: string | null;
+}
+
+export interface AIUsageSummary {
+  live_calls: Record<string, number>;
+  cache_hits: Record<string, number>;
+  failed_calls: Record<string, number>;
+  total_live_calls: number;
+  total_cache_hits: number;
+  cache_hit_rate_percent: number;
+  tts_characters_saved_by_cache: number;
+  llm_input_chars_saved_by_cache: number;
+  stt_bytes_saved_by_cache: number;
+  duplicate_submissions_prevented: number;
+  cache_entries: number;
+}
+
+export interface AuditEventPublic {
+  id: string;
+  factory_id: string;
+  actor_id: string;
+  actor_role: UserRole;
+  event_type: string;
+  entity_type: string;
+  entity_id: string;
+  payload: Record<string, unknown>;
+  timestamp: string;
+}
+
+export interface ClarificationItem {
+  question: string;
+  answer: string;
+}
+
+export interface ShiftBriefingResponse {
+  summary_text: string;
+  language_code: string;
+  snapshot: Record<string, unknown>;
+  llm_model: string;
+  llm_fallback_used: boolean;
+  llm_cache_hit: boolean;
+  llm_latency_ms: number;
+  audio_base64: string | null;
+  audio_codec: string;
+  tts_fallback_used: boolean;
+  tts_cache_hit: boolean;
+  tts_latency_ms: number;
+}
+
+export interface OperationalSummary {
+  total_work_orders: number;
+  by_status: Record<string, number>;
+  duplicate_submissions_prevented: number;
+  repeat_issue_machines: Array<{
+    machine_id: string;
+    machine_code: string;
+    work_order_count: number;
+  }>;
+  total_measured_downtime_minutes: number;
+  estimated_downtime_cost_inr: number | null;
+  machines_with_cost_rate: number;
+  total_machines: number;
+  ai_usage: AIUsageSummary;
+  note: string;
+}
