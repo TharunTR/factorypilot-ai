@@ -13,6 +13,20 @@
   - Full RBAC lifecycle closed `WO-30E819E0` (`0.21m` measured duration × `₹1800/hr` = `₹6.30` estimated)
   - `bulbul:v4-flash`: call 1 `1193.42ms` (`cache_hit=False`) → call 2 `0.0ms` (`cache_hit=True`)
   - Summary: `dup_prevented=1`, `repeat_machines=[CNC-04: 2]`, `ai_live=2`, `ai_cached=2`, `cache_hit_rate=50.0%`
+- **Day 2 verification (2026-12-26):**
+  - `ruff check app ../scripts`: **All checks passed**
+  - `pytest`: **21 passed, 1 warning in 7.84s** (added `test_intelligence.py` for Vision, Embeddings, Mayura, Prism + fallbacks)
+  - `frontend`: `npm run typecheck` + `npm run build` — **Passed (`dist/` built in 11.27s)**
+  - Live `embeddinggemma-2` semantic search: **`665.59ms`**, `CNC-04` (`0.8046`) > `HYD-PRESS-01` (`0.6642`) for `"spindle vibration problem"`
+  - Live `mayura:v1` translation: **HI `919.69ms`**, **KN `1429.66ms`** (natural colloquial)
+  - Live `sarvam-prism` classification: **`166.01ms` (`mechanical` 92.3%)** and **`319.47ms` (`hydraulic_pneumatic` 96.2% → `hydraulic_team`)**, `0` output tokens
+  - `sarvam-vision-v1`: async job lifecycle mock-tested; live PDF upload pending sample CNC manual file
+  - **Smart Assist & Executive Suite (2026-12-26):**
+    - `ruff check app ../scripts`: **All checks passed**
+    - `pytest`: **23 passed, 1 warning in 9.12s** (added `test_operations_intel.py` covering deterministic inflation/inventory math, RBAC, and live cross-linking between breakdowns + short SKUs → `AT_RISK` production job)
+    - `frontend`: `npm run typecheck` + `npm run build` — **Passed (`dist/` built in 2.66s)**
+    - Live `SmartAssistStrip` verified in browser on `WO-FD3F5298` (`mechanical 95% → mechanical_team`, Mayura Hindi `1476.53ms`, EmbeddingGemma 2 matched `WO-5E189075` at `85%`, `687.3ms`, excluding self)
+    - Live Executive Suite verified in browser (`Inflation`: `11.2%`, `₹19,600/mo`; `Inventory & Job Risk`: `PO-2026-104` `AT_RISK` across `WO-AFED7744` + `BRG-6205` + `MAT-EN8-25`; `Trends`: `sarvam-prism` classified Hinglish/English reviews into `quality_defect 96%`, `ethical_sustainability 95%`, `pricing_value 48%`)
 - **Live Sarvam API test (`scripts/test_sarvam_api.py --audio data/test_bulbul.wav`, 2026-12-25):**
   - `sarvam-105b`: **PASS** (`833.52ms`, `req=20261225_1064aeae-ce76-40c5-8ffc-a205ad153bcc`) — valid JSON extraction (`CNC-04`, `STOPPED`, `HIGH`)
   - `bulbul:v4-flash`: **PASS** (`984.79ms`, `req=20261225_52b6dccd-4315-4b77-aea2-89be9c26b405`) — `244668` base64 chars (wav)

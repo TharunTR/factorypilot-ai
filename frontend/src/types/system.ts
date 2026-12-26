@@ -41,6 +41,10 @@ export interface SystemStatus {
     stt: string;
     llm: string;
     tts: string;
+    vision?: string;
+    embeddings?: string;
+    translate?: string;
+    prism?: string;
   };
 }
 
@@ -130,6 +134,69 @@ export interface StatusHistoryEntry {
   timestamp: string;
 }
 
+export interface PrismQuestionResult {
+  choice: string;
+  confidence: number;
+  probabilities: Record<string, number>;
+}
+
+export interface PrismClassifyResponse {
+  incident_type: PrismQuestionResult;
+  review_queue: PrismQuestionResult;
+  model: string;
+  latency_ms: number;
+  cache_hit: boolean;
+  safety_notice: string;
+}
+
+export interface TranslateResponse {
+  translated_text: string;
+  source_language_code: string | null;
+  target_language_code: string;
+  mode: string;
+  model: string;
+  request_id: string | null;
+  latency_ms: number;
+  cache_hit: boolean;
+}
+
+export interface SemanticSearchHit {
+  source_type: "work_order" | "manual";
+  source_id: string;
+  title: string;
+  machine_code: string | null;
+  snippet: string;
+  score: number;
+}
+
+export interface SemanticSearchResponse {
+  query: string;
+  model: string;
+  hits: SemanticSearchHit[];
+  indexed_documents: number;
+  latency_ms: number;
+  fallback_used: boolean;
+  note: string | null;
+}
+
+export interface ManualDocumentPublic {
+  id: string;
+  factory_id: string;
+  machine_id: string | null;
+  machine_code: string | null;
+  filename: string;
+  mode: "parse" | "extract";
+  job_id: string | null;
+  status: string;
+  model: string;
+  extracted_text: string | null;
+  extracted_data: Record<string, unknown> | null;
+  chunk_count: number;
+  error_detail: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface WorkOrderPublic {
   id: string;
   factory_id: string;
@@ -149,6 +216,7 @@ export interface WorkOrderPublic {
   proposed_priority: string;
   extraction_status: string;
   ai_extracted: BreakdownExtraction | null;
+  prism_classification?: PrismClassifyResponse | null;
   missing_fields: string[];
   clarification_questions: string[];
   uncertainty_flags: string[];

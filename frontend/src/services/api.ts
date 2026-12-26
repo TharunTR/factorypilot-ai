@@ -4,13 +4,17 @@ import type {
   ExtractionResponse,
   LoginResponse,
   MachinePublic,
+  ManualDocumentPublic,
   OperationalSummary,
+  PrismClassifyResponse,
   ReadinessStatus,
+  SemanticSearchResponse,
   ShiftBriefingResponse,
   SmokeTestResponse,
   SpeakResponse,
   SystemStatus,
   TranscriptionResponse,
+  TranslateResponse,
   UserPublic,
   WorkOrderCreateResponse,
   WorkOrderPublic,
@@ -154,6 +158,167 @@ export async function listAuditEvents(token: string, limit = 50): Promise<AuditE
     headers: authHeaders(token),
   });
   return parseResponse<AuditEventPublic[]>(res);
+}
+
+export async function listManuals(token: string): Promise<ManualDocumentPublic[]> {
+  const res = await fetch(`${API_BASE_URL}/intel/manuals`, { headers: authHeaders(token) });
+  return parseResponse<ManualDocumentPublic[]>(res);
+}
+
+export async function uploadManual(
+  token: string,
+  file: File,
+  mode: "extract" | "parse",
+  machineId?: string
+): Promise<ManualDocumentPublic> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("mode", mode);
+  if (machineId) form.append("machine_id", machineId);
+  const res = await fetch(`${API_BASE_URL}/intel/manuals/upload`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: form,
+  });
+  return parseResponse<ManualDocumentPublic>(res);
+}
+
+export async function refreshManual(
+  token: string,
+  docId: string
+): Promise<ManualDocumentPublic> {
+  const res = await fetch(`${API_BASE_URL}/intel/manuals/${docId}/refresh`, {
+    headers: authHeaders(token),
+  });
+  return parseResponse<ManualDocumentPublic>(res);
+}
+
+export async function semanticSearch(
+  token: string,
+  query: string,
+  machineId?: string,
+  excludeWorkOrderId?: string
+): Promise<SemanticSearchResponse> {
+  const res = await fetch(`${API_BASE_URL}/intel/search`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({
+      query,
+      machine_id: machineId || null,
+      exclude_work_order_id: excludeWorkOrderId || null,
+      top_k: 5,
+    }),
+  });
+  return parseResponse<SemanticSearchResponse>(res);
+}
+
+export async function translateOperationalText(
+  token: string,
+  text: string,
+  targetLanguageCode: string,
+  mode: "formal" | "modern-colloquial" | "code-mixed" = "modern-colloquial"
+): Promise<TranslateResponse> {
+  const res = await fetch(`${API_BASE_URL}/intel/translate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({
+      text,
+      source_language_code: "auto",
+      target_language_code: targetLanguageCode,
+      mode,
+    }),
+  });
+  return parseResponse<TranslateResponse>(res);
+}
+
+export async function classifyIncident(
+  token: string,
+  text: string
+): Promise<PrismClassifyResponse> {
+  const res = await fetch(`${API_BASE_URL}/intel/classify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({ text }),
+  });
+  return parseResponse<PrismClassifyResponse>(res);
+}
+
+// ---- Executive Operations Intelligence (Inflation, Inventory, Customer Trends) ----
+
+export async function getInflationSummary(token: string) {
+  const res = await fetch(`${API_BASE_URL}/ops/inflation`, { headers: authHeaders(token) });
+  return parseResponse<Record<string, unknown>>(res);
+}
+
+export async function addCostLine(token: string, body: Record<string, unknown>) {
+  const res = await fetch(`${API_BASE_URL}/ops/inflation/items`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(body),
+  });
+  return parseResponse<Record<string, unknown>>(res);
+}
+
+export async function getInventoryOverview(token: string) {
+  const res = await fetch(`${API_BASE_URL}/ops/inventory`, { headers: authHeaders(token) });
+  return parseResponse<Record<string, unknown>>(res);
+}
+
+export async function addInventoryItem(token: string, body: Record<string, unknown>) {
+  const res = await fetch(`${API_BASE_URL}/ops/inventory/items`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(body),
+  });
+  return parseResponse<Record<string, unknown>>(res);
+}
+
+export async function getTrendsSummary(token: string) {
+  const res = await fetch(`${API_BASE_URL}/ops/trends`, { headers: authHeaders(token) });
+  return parseResponse<Record<string, unknown>>(res);
+}
+
+export async function addCustomerFeedback(token: string, body: Record<string, unknown>) {
+  const res = await fetch(`${API_BASE_URL}/ops/trends/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(body),
+  });
+  return parseResponse<Record<string, unknown>>(res);
+}
+
+export async function getExecutiveInsight(
+  token: string,
+  pillar: "inflation" | "inventory" | "trends",
+  languageCode = "en-IN"
+) {
+  const res = await fetch(`${API_BASE_URL}/ops/insight`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({ pillar, language_code: languageCode }),
+  });
+  return parseResponse<{
+    pillar: string;
+    insight_text: string;
+    model: string;
+    fallback_used: boolean;
+    latency_ms: number;
+  }>(res);
+}
+
+export async function seedExecutiveDemoData(token: string) {
+  const res = await fetch(`${API_BASE_URL}/ops/seed-demo`, {
+    method: "POST",
+    headers: authHeaders(token),
+  });
+  return parseResponse<Record<string, unknown>>(res);
+}
+
+export async function getCommandCenter(token: string) {
+  const res = await fetch(`${API_BASE_URL}/command-center`, {
+    headers: authHeaders(token),
+  });
+  return parseResponse<Record<string, any>>(res);
 }
 
 export async function getOperationalSummary(token: string): Promise<OperationalSummary> {

@@ -1,28 +1,95 @@
 # FactoryPilot AI
 
-AI-powered industrial operations coordination platform for Indian manufacturing SMEs.
+**Connected Manufacturing Intelligence Platform** for Indian manufacturing SMEs — powered by **Sarvam AI**.
 
-**Initial Workflow:** Machine breakdown reporting and maintenance coordination (Breakdown-to-Resolution).  
-**AI Platform:** Sarvam AI (`saaras:v4`, `sarvam-105b`, `bulbul:v4-flash`) — *scheduled for Milestone 4*.  
-**Hackathon:** Sarvam Year-End Hackathon (Dec 25–30, 2026) — Target Track: Open Initiative *(pending participant dashboard confirmation)*.
-
-> **Current Status:** **Requirements & Database-Free MVP Phase** — initial iteration uses a clean in-memory repository layer (no database required yet) so core breakdown-to-resolution workflows and Sarvam AI integrations come first. SQLite / PostgreSQL persistence is deferred to a later milestone.
+> **Core Chain:** `Machine problem → maintenance workflow → spare-part availability → procurement impact → production delay → financial impact → management action`  
+> Plus customer demand and quality feedback connected directly back to production and maintenance decisions.
 
 ---
 
-## Architecture Overview
+## Platform Architecture
 
-Modular monolith designed for reliability, auditability, and future multi-factory commercial deployment:
+```mermaid
+flowchart TB
+    subgraph Pillars["Four Connected Manufacturing Pillars"]
+        M["Maintenance<br/>Breakdowns, work orders,<br/>technicians, downtime"]
+        I["Inventory<br/>Spare parts, stock cover,<br/>procurement, shortages"]
+        C["Cost Intelligence<br/>Inflation, supplier costs,<br/>margin & downtime impact"]
+        K["Market Intelligence<br/>Demand, customer feedback,<br/>quality & trend signals"]
+    end
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS (`frontend/`)
-- **Backend:** Python 3.11+, FastAPI, Pydantic v2 (`backend/`)
-- **Storage (Current Phase):** Swappable in-memory repository layer *(SQLite / PostgreSQL deferred until requirements are validated)*
-- **AI Platform (M4):** Provider-abstracted Sarvam AI integrations:
-  - **Saaras (`saaras:v4`)** — multilingual operator voice transcription with keyterm prompting
-  - **Sarvam 105B (`sarvam-105b`)** — structured extraction, missing-field detection, clarification questions (human-in-the-loop)
-  - **Bulbul (`bulbul:v4-flash`)** — spoken confirmation and status read-backs with text fallback
+    subgraph Core["Shared Intelligence & Decision Layer"]
+        AI["Sarvam AI (7 verified products)"]
+        DATA["Verified Factory Data & Audit Trail"]
+        RULES["Deterministic Business Rules & State Machine"]
+    end
 
-Safety boundary: FactoryPilot AI **never** directly controls machinery, **never** declares equipment safe using AI, and **never** lets an LLM bypass authentication, RBAC, factory isolation, or human approval.
+    subgraph CC["Management Command Center"]
+        OUT["Production Impact • Financial Impact • Risks • Recommended Actions"]
+    end
+
+    M --> Core
+    I --> Core
+    C --> Core
+    K --> Core
+    Core --> CC
+```
+
+### The 4 Pillars
+1. **Maintenance** — Trilingual QR machine stickers (`/?machine=CNC-04`), voice/text breakdown intake, clarification gate, duplicate dispatch warnings, RBAC approval workflow, technician execution, immutable raw transcript & audit trail, CSV export.
+2. **Inventory** — Spare parts & raw material register, deterministic `days_of_cover` / shortage / excess stock engine, recommended PO quantities, spare-part deduction on work-order closure (`parts_used`), and live cross-linking to production jobs.
+3. **Cost Intelligence** — Inflation & Margin Shield (baseline vs. current cost, weighted inflation %, monthly ₹ impact, target-margin pass-through price suggestion), supplier cost-hike alerts on short SKUs, owner-configured hourly downtime INR rates, and exact-hash AI response caching.
+4. **Market Intelligence** — Multilingual customer review & feedback intake (English, Hindi, Kannada, Hinglish) classified via `sarvam-prism` (`sentiment`, `topic`, `action_signal`) and linked back to impacted production batches.
+
+### Management Command Center (`GET /api/v1/command-center`)
+Consolidates every open breakdown into a single verified causal chain:
+- Spare-part availability and PO cost
+- Supplier inflation alerts
+- At-risk production orders (machine down or required SKU short)
+- Negative customer quality/delivery signals on affected products
+- Measured downtime + known ₹ exposure
+- Prioritized, human-approved recommended actions
+- **6:00 PM Spoken Owner Briefing** (`sarvam-105b-conversations` + `bulbul:v4-flash`)
+
+---
+
+## Sarvam AI Integration (7 Verified Products)
+
+| Product | Model ID | Role in FactoryPilot AI | Verification Status |
+| :--- | :--- | :--- | :--- |
+| **Saaras** | `saaras:v4` | Multilingual voice reporting with machine `keyterms` (JSON array string) | Live verified (`916ms`) |
+| **Sarvam 105B** | `sarvam-105b` / `sarvam-105b-conversations` | Structured extraction, clarification detection, executive insights & 6 PM briefings | Live verified (`412ms–1419ms`, `0` reasoning tokens on `-conversations`) |
+| **Bulbul** | `bulbul:v4-flash` | Spoken operator confirmations & management handover briefings (with text fallback) | Live verified (`985ms–1193ms`) |
+| **EmbeddingGemma 2** | `embeddinggemma-2` | Semantic retrieval across past breakdowns & digitized manuals (`768-dim`, keyword fallback) | Live verified (`626ms–687ms`) |
+| **Sarvam Vision** | `sarvam-vision-v1` | Async Document AI for CNC manuals, schedules, checklists & spare parts (`/doc-ai/v1/job/*`) | Mock-tested *(live PDF upload ready)* |
+| **Mayura** | `mayura:v1` | Operational translation across 11 Indian languages + English (`modern-colloquial` / `code-mixed`) | Live verified (`920ms–1558ms`) |
+| **Sarvam Prism** | `sarvam-prism` | Calibrated triage, routing & customer sentiment classification (`0` output tokens; **never** safety decisions) | Live verified (`166ms–563ms`) |
+
+> **Safety Boundary:** AI proposes, retrieves, translates, and summarizes only. FactoryPilot AI **never** controls machinery, **never** declares equipment safe via AI, **never** computes financial math in an LLM, and **always** requires human confirmation and approval.
+
+---
+
+## Implementation Sequence Status
+
+| Phase | Work | Status |
+| :---: | :--- | :--- |
+| 1 | Shared data model & relationships (in-memory, swap-ready for SQL) | Completed |
+| 2 | Connect maintenance with spare-parts inventory (`required_part_skus`, `parts_used` deduction) | Completed |
+| 3 | Connect inventory, suppliers & procurement inflation alerts | Completed |
+| 4 | Deterministic downtime & operational financial impact (`operations_math.py`) | Completed |
+| 5 | Integrate production orders & multilingual customer feedback | Completed |
+| 6 | Consolidated Management Command Center (`/api/v1/command-center`) | Completed |
+| 7 | Integrate & live-evaluate 7 Sarvam AI products | Completed *(Vision live PDF pending)* |
+| 8 | End-to-end testing & pilot validation | Automated tests passing; real workshop pilot next |
+
+### Post-Expansion Focus (Feature Freeze)
+After connecting the full chain, **no further feature expansion**. Engineering concentrates strictly on:
+1. Data accuracy and consistency
+2. Security and access control
+3. Reliability and error handling
+4. Real factory pilot
+5. Measured ROI (zero fabricated claims)
+6. Deployment and commercial readiness (PostgreSQL + hosting)
 
 ---
 
@@ -30,128 +97,71 @@ Safety boundary: FactoryPilot AI **never** directly controls machinery, **never*
 
 ```text
 factorypilot-ai/
-├── backend/
-│   ├── app/
-│   │   ├── api/            # Versioned FastAPI routes (/health, /ready, /api/v1)
-│   │   ├── core/           # Configuration, database engine/session, logging
-│   │   ├── models/         # SQLAlchemy ORM models (M2)
-│   │   ├── schemas/        # Pydantic request/response schemas
-│   │   ├── repositories/   # Persistence layer (M2)
-│   │   ├── services/       # Business logic (M2–M3)
-│   │   ├── integrations/
-│   │   │   └── sarvam/     # Provider interfaces & Sarvam AI adapters (M4)
-│   │   ├── agents/         # Controlled AI agent orchestrator (M4)
-│   │   ├── workflows/      # Work-order state machine (M2)
-│   │   ├── audit/          # Immutable audit event logging (M2)
-│   │   └── tests/          # Pytest unit & integration tests
-│   ├── alembic/            # Database migrations (M2)
-│   ├── Dockerfile
-│   └── pyproject.toml
-├── frontend/
-│   ├── src/
-│   │   ├── app/            # App shell & routing
-│   │   ├── components/     # Shared UI components
-│   │   ├── features/       # authentication, operator, supervisor, technician, maintenance, machines, reports
-│   │   ├── services/       # Typed API client
-│   │   ├── hooks/
-│   │   ├── types/
-│   │   └── utils/
-│   ├── Dockerfile
-│   ├── nginx.conf
-│   └── package.json
-├── docs/
-│   ├── product/
-│   ├── architecture/
-│   ├── database/
-│   ├── integrations/
-│   ├── security/
-│   ├── testing/
-│   ├── deployment/
-│   ├── development/
-│   ├── hackathon/
-│   └── DEVELOPMENT_STATUS.md
-├── scripts/
-├── docker-compose.yml
-├── .env.example
-└── .gitignore
+├── backend/app/
+│   ├── api/                 # auth, machines, work_orders, analytics, command_center, intelligence, operations_intel, ai
+│   ├── core/                # config, logging, security (scrypt + HMAC JWT)
+│   ├── integrations/sarvam/ # client, errors, stt, llm, tts, vision, embeddings, translate, prism
+│   ├── repositories/        # in-memory store (swap-ready for PostgreSQL)
+│   ├── schemas/             # strict Pydantic v2 models
+│   ├── services/            # command_center, cost_saver, operations_math
+│   ├── workflows/           # backend-enforced work-order state machine
+│   └── tests/               # Pytest unit & integration tests
+├── frontend/src/
+│   ├── app/                 # App shell, Role Entry, EN/HI/KN switcher, QR deep-link
+│   ├── components/          # VoiceRecorder, SmartAssistStrip, ShiftBriefingCard, MachineQRModal
+│   └── features/            # operator, supervisor, technician, admin (CommandCenter, ExecutiveSuite), intelligence
+├── docs/                    # PRD, architecture, Sarvam spec, testing, security, hackathon checklists
+├── scripts/                 # test_sarvam_api.py, test_live_workflow.py
+└── docker-compose.yml
 ```
 
 ---
 
-## Quick Start (Local Development)
+## Quick Start
 
-### 1. Configure Environment
-
+### 1. Environment Setup
 ```bash
 cp .env.example .env
+# Set SARVAM_API_KEY locally inside .env (NEVER commit .env)
 ```
 
-Fill in real secrets locally. Never commit `.env`.
+### 2. Backend (FastAPI)
+```bash
+cd backend
+uv venv --python 3.12
+uv pip install --python .venv/Scripts/python.exe -e ".[dev]"
+.venv/Scripts/uvicorn.exe app.main:app --reload --port 8000
+```
 
-### 2. Run with Docker Compose
+### 3. Frontend (React + TypeScript + Vite + Tailwind)
+```bash
+cd frontend
+npm install
+npm run dev -- --port 5173
+```
 
+Open `http://127.0.0.1:5173/` (or `http://127.0.0.1:5173/?machine=CNC-04` for QR scan mode).  
+API Swagger docs: `http://127.0.0.1:8000/docs`.
+
+### 4. Run Tests & Checks
+```bash
+cd backend && .venv/Scripts/ruff.exe check app ../scripts && .venv/Scripts/pytest.exe
+cd frontend && npm run typecheck && npm run build
+```
+
+### 5. Docker Compose
 ```bash
 docker compose up --build
 ```
 
-- Frontend: `http://localhost:3000`
-- Backend API: `http://localhost:8000`
-- Health check: `http://localhost:8000/health`
-- Readiness check (reports `storage_mode: in_memory`, `database: deferred`): `http://localhost:8000/ready`
-- OpenAPI docs: `http://localhost:8000/docs`
-
-### 3. Run Backend Locally (without Docker)
-
-```bash
-cd backend
-uv venv --python 3.12
-uv pip install -e ".[dev]"
-uvicorn app.main:app --reload --port 8000
-```
-
-Run tests:
-
-```bash
-cd backend
-pytest
-```
-
-### 4. Run Frontend Locally (without Docker)
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Frontend dev server: `http://localhost:5173`
-
-Build & type-check:
-
-```bash
-cd frontend
-npm run typecheck
-npm run build
-```
-
 ---
 
-## Documentation Index
-
-- [Development Status](docs/DEVELOPMENT_STATUS.md)
+## Key Documentation
 - [Product Requirements](docs/product/PRODUCT_REQUIREMENTS.md)
-- [Problem Research](docs/product/PROBLEM_RESEARCH.md)
-- [Competitor Analysis](docs/product/COMPETITOR_ANALYSIS.md)
-- [Customer Discovery](docs/product/CUSTOMER_DISCOVERY.md)
-- [System Architecture](docs/architecture/ARCHITECTURE.md)
-- [Agent Architecture](docs/architecture/AGENT_ARCHITECTURE.md)
-- [Database Design](docs/database/DATABASE_DESIGN.md)
 - [Sarvam Integration Spec](docs/integrations/SARVAM_INTEGRATION_SPEC.md)
-- [Security](docs/security/SECURITY.md)
-- [Testing](docs/testing/TESTING.md)
-- [AI Evaluation](docs/testing/AI_EVALUATION.md)
-- [Deployment](docs/deployment/DEPLOYMENT.md)
-- [Antigravity Setup](docs/development/ANTIGRAVITY_SETUP.md)
+- [System Architecture](docs/architecture/ARCHITECTURE.md)
+- [Testing Log](docs/testing/TESTING.md)
+- [Development Status](docs/DEVELOPMENT_STATUS.md)
+- [Security Baseline](docs/security/SECURITY.md)
+- [Deployment Guide](docs/deployment/DEPLOYMENT.md)
 - [Hackathon Rules](docs/hackathon/SARVAM_HACKATHON_RULES.md)
-- [Daily Hackathon Checklist](docs/hackathon/DAILY_HACKATHON_CHECKLIST.md)
-- [Submission Checklist](docs/hackathon/SUBMISSION_CHECKLIST.md)

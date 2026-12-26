@@ -24,9 +24,33 @@ class AICostSaver:
         self._max_entries = max_entries
         self._lock = threading.Lock()
         self._cache: dict[str, _CacheEntry] = {}
-        self._live_calls: dict[str, int] = {"saaras": 0, "sarvam-105b": 0, "bulbul": 0}
-        self._cache_hits: dict[str, int] = {"saaras": 0, "sarvam-105b": 0, "bulbul": 0}
-        self._failed_calls: dict[str, int] = {"saaras": 0, "sarvam-105b": 0, "bulbul": 0}
+        self._live_calls: dict[str, int] = {
+            "saaras": 0,
+            "sarvam-105b": 0,
+            "bulbul": 0,
+            "sarvam-vision": 0,
+            "embeddinggemma-2": 0,
+            "mayura": 0,
+            "sarvam-prism": 0,
+        }
+        self._cache_hits: dict[str, int] = {
+            "saaras": 0,
+            "sarvam-105b": 0,
+            "bulbul": 0,
+            "sarvam-vision": 0,
+            "embeddinggemma-2": 0,
+            "mayura": 0,
+            "sarvam-prism": 0,
+        }
+        self._failed_calls: dict[str, int] = {
+            "saaras": 0,
+            "sarvam-105b": 0,
+            "bulbul": 0,
+            "sarvam-vision": 0,
+            "embeddinggemma-2": 0,
+            "mayura": 0,
+            "sarvam-prism": 0,
+        }
         self._tts_chars_saved = 0
         self._llm_chars_saved = 0
         self._stt_bytes_saved = 0

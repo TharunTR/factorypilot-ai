@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from app.schemas.ai import BreakdownExtractionResult, OperatingStatus, ProposedPriority
+from app.schemas.intelligence import PrismClassifyResponse
 
 
 class UserRole(StrEnum):
@@ -96,6 +97,11 @@ class MachinePublic(BaseModel):
     created_at: datetime
 
 
+class PartUsageItem(BaseModel):
+    sku: str = Field(..., min_length=2, max_length=40)
+    qty: float = Field(..., gt=0, le=100_000)
+
+
 class WorkOrderCreateRequest(BaseModel):
     idempotency_key: str = Field(..., min_length=4, max_length=128)
     machine_id: str | None = None
@@ -106,6 +112,7 @@ class WorkOrderCreateRequest(BaseModel):
     reported_symptoms: list[str] = Field(default_factory=list)
     reported_operating_status: OperatingStatus = OperatingStatus.UNKNOWN
     proposed_priority: ProposedPriority = ProposedPriority.MEDIUM
+    required_part_skus: list[str] = Field(default_factory=list, max_length=20)
     run_ai_extraction: bool = True
 
 
@@ -131,6 +138,7 @@ class SubmitWorkOrderRequest(BaseModel):
     reported_symptoms: list[str] | None = None
     reported_operating_status: OperatingStatus | None = None
     proposed_priority: ProposedPriority | None = None
+    required_part_skus: list[str] | None = None
     confirm_original_reviewed: bool = True
 
 
@@ -141,6 +149,7 @@ class SupervisorReviewRequest(BaseModel):
     reported_symptoms: list[str] | None = None
     reported_operating_status: OperatingStatus | None = None
     proposed_priority: ProposedPriority | None = None
+    required_part_skus: list[str] | None = None
     clarification_questions: list[str] = Field(default_factory=list)
 
 
@@ -156,6 +165,7 @@ class ProgressUpdateRequest(BaseModel):
 class CompleteWorkOrderRequest(BaseModel):
     work_performed_summary: str = Field(..., min_length=3, max_length=3000)
     technician_notes: str = Field(default="", max_length=2000)
+    parts_used: list[PartUsageItem] = Field(default_factory=list, max_length=20)
 
 
 class VerifyWorkOrderRequest(BaseModel):
@@ -227,6 +237,7 @@ class WorkOrderPublic(BaseModel):
     proposed_priority: ProposedPriority
     extraction_status: ExtractionStatus
     ai_extracted: BreakdownExtractionResult | None = None
+    prism_classification: PrismClassifyResponse | None = None
     missing_fields: list[str] = Field(default_factory=list)
     clarification_questions: list[str] = Field(default_factory=list)
     clarification_qa: list[ClarificationItem] = Field(default_factory=list)
@@ -241,6 +252,8 @@ class WorkOrderPublic(BaseModel):
     technician_notes: str | None = None
     work_performed_summary: str | None = None
     verification_notes: str | None = None
+    required_part_skus: list[str] = Field(default_factory=list)
+    parts_used: list[PartUsageItem] = Field(default_factory=list)
     created_at: datetime
     approved_at: datetime | None = None
     started_at: datetime | None = None

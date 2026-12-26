@@ -7,8 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.ai import get_llm_service
 from app.api.deps import get_current_user, require_roles
+from app.api.intelligence import get_prism_service
 from app.core.config import Settings, get_settings
-from app.integrations.sarvam import SarvamLLMService
+from app.integrations.sarvam import SarvamLLMService, SarvamPrismService
 from app.integrations.sarvam.errors import SarvamError
 from app.repositories.in_memory import (
     InMemoryFactoryStore,
@@ -38,6 +39,7 @@ from app.schemas.domain import (
     WorkOrderPublic,
     WorkOrderStatus,
 )
+from app.services.operations_math import compute_inventory_metrics
 from app.workflows.state_machine import InvalidTransitionError, validate_transition
 
 router = APIRouter(prefix="/work-orders", tags=["work-orders"])
@@ -143,6 +145,7 @@ async def create_work_order(
     user: Annotated[UserRecord, Depends(require_roles(UserRole.OPERATOR))],
     store: Annotated[InMemoryFactoryStore, Depends(get_store)],
     llm: Annotated[SarvamLLMService, Depends(get_llm_service)],
+    prism: Annotated[SarvamPrismService, Depends(get_prism_service)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> WorkOrderCreateResponse:
     # 1. Idempotency check prevents duplicate dispatch / duplicate tickets on retries.
@@ -188,6 +191,7 @@ async def create_work_order(
         reported_symptoms=[s.strip() for s in payload.reported_symptoms if s.strip()],
         reported_operating_status=payload.reported_operating_status,
         proposed_priority=payload.proposed_priority,
+        required_part_skus=[s.strip().upper() for s in payload.required_part_skus if s.strip()],
         extraction_status=ExtractionStatus.NOT_RUN,
         created_at=now,
         updated_at=now,
@@ -302,6 +306,26 @@ async def create_work_order(
                 wo.proposed_priority = wo.ai_extracted.proposed_priority
             wo.clarification_questions = list(wo.ai_extracted.clarification_questions)
             wo.uncertainty_flags.extend(wo.ai_extracted.uncertainty_flags)
+
+        # Lightweight Sarvam Prism classification (routing suggestion only, 0 output tokens).
+        if settings.sarvam_configured:
+            prism_key = store.cost_saver.hash_key(
+                "sarvam-prism", wo.original_report_text.strip().lower()
+            )
+            cached_prism = store.cost_saver.get(prism_key)
+            if cached_prism is not None:
+                wo.prism_classification = cached_prism.model_copy(
+                    update={"cache_hit": True, "latency_ms": 0.0}
+                )
+                store.cost_saver.record_cache_hit("sarvam-prism", len(wo.original_report_text))
+            else:
+                try:
+                    p_res = await prism.classify(wo.original_report_text)
+                    wo.prism_classification = p_res
+                    store.cost_saver.record_live_call("sarvam-prism")
+                    store.cost_saver.set(prism_key, p_res)
+                except SarvamError:
+                    store.cost_saver.record_failure("sarvam-prism")
 
     # 3. Validate missing fields & check for duplicate open work orders on same machine.
     missing = _compute_missing_fields(wo)
@@ -454,6 +478,8 @@ def submit_work_order(
         wo.reported_operating_status = payload.reported_operating_status
     if payload.proposed_priority is not None:
         wo.proposed_priority = payload.proposed_priority
+    if payload.required_part_skus is not None:
+        wo.required_part_skus = [s.strip().upper() for s in payload.required_part_skus if s.strip()]
 
     missing = _compute_missing_fields(wo)
     if missing:
@@ -499,6 +525,8 @@ def review_work_order(
         wo.reported_operating_status = payload.reported_operating_status
     if payload.proposed_priority is not None:
         wo.proposed_priority = payload.proposed_priority
+    if payload.required_part_skus is not None:
+        wo.required_part_skus = [s.strip().upper() for s in payload.required_part_skus if s.strip()]
 
     wo.supervisor_id = user.id
     wo.supervisor_decision_notes = payload.reason or None
@@ -637,6 +665,34 @@ def complete_work_order(
     wo.work_performed_summary = payload.work_performed_summary.strip()
     wo.technician_notes = payload.technician_notes.strip() or None
     wo.completed_at = utc_now()
+
+    if payload.parts_used:
+        wo.parts_used = [p.model_dump() for p in payload.parts_used]
+        items_by_sku = {item.sku.upper(): item for item in store.inventory_items.values()}
+        for used in payload.parts_used:
+            inv = items_by_sku.get(used.sku.strip().upper())
+            if inv is None:
+                continue
+            new_qty = max(0.0, round(inv.on_hand_qty - used.qty, 2))
+            metrics = compute_inventory_metrics(
+                on_hand_qty=new_qty,
+                reorder_point=inv.reorder_point,
+                unit_cost_inr=inv.unit_cost_inr,
+                avg_daily_usage=inv.avg_daily_usage,
+                lead_time_days=inv.lead_time_days,
+            )
+            store.inventory_items[inv.id] = inv.model_copy(
+                update={"on_hand_qty": new_qty, **metrics}
+            )
+            store.add_audit_event(
+                factory_id=wo.factory_id,
+                actor=user,
+                event_type="SPARE_PART_CONSUMED",
+                entity_type="inventory",
+                entity_id=inv.id,
+                payload={"work_order_id": wo.id, "sku": inv.sku, "qty_used": used.qty},
+            )
+
     _append_status(
         wo,
         user,

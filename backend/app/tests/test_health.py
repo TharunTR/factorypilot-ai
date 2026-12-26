@@ -35,5 +35,9 @@ def test_api_v1_status_exposes_configured_models_without_secrets() -> None:
         "stt": "saaras:v4",
         "llm": "sarvam-105b",
         "tts": "bulbul:v4-flash",
+        "vision": "sarvam-vision-v1",
+        "embeddings": "embeddinggemma-2",
+        "translate": "mayura:v1",
+        "prism": "sarvam-prism",
     }
     assert "sarvam_api_key" not in payload

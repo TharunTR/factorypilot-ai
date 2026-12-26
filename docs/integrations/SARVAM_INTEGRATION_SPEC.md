@@ -31,3 +31,25 @@
 - Optional: `model="bulbul:v4-flash"`, `speaker` (default `shubh_enhi_ads`), `output_audio_codec` (`wav` default on REST; `opus` requires `8000/16000/24000/48000` Hz — rejects `22050`), `speech_sample_rate` (`22050` default), `pace` (`0.5`–`2.0`, default `1.0`)
 - Response: JSON with `request_id` and `audios` (array of base64-encoded audio strings)
 - Mandatory fallback: readable text confirmation if TTS fails or is muted.
+
+## Product D — Sarvam Vision (`sarvam-vision-v1`) — Document AI
+- Async job endpoints: `POST /doc-ai/v1/job/parse` (Markdown) and `POST /doc-ai/v1/job/extract` (inline JSON schema), poll `GET /doc-ai/v1/job/{job_id}/status`, fetch `GET /doc-ai/v1/job/{job_id}/results`
+- Auth: `api-subscription-key`; file types `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.tiff` (`<= 20 MB`)
+- Implemented & mock-tested; live PDF upload test pending real CNC manual file.
+
+## Product E — EmbeddingGemma 2 (`embeddinggemma-2`) — Semantic Search
+- Endpoint: `POST https://api.sarvam.ai/v2/embeddings` (OpenAI-compatible, `Authorization: Bearer`)
+- Output: 768-dim unit-length float vectors (cosine similarity = dot product)
+- Prompt prefixes: `"task: search result | query: <q>"` and `"title: <t> | text: <doc>"`
+- Verified live 2026-12-26: `625.99ms–665.59ms`, matched `"spindle vibration problem"` → `CNC-04` (`0.8046`) over `HYD-PRESS-01` (`0.6642`). Keyword fallback when unavailable.
+
+## Product F — Mayura (`mayura:v1`) — Operational Translation
+- Endpoint: `POST https://api.sarvam.ai/translate` (`api-subscription-key`, max `1,000` chars)
+- Modes: `formal`, `modern-colloquial`, `classic-colloquial`, `code-mixed` (`source_language_code="auto"` supported)
+- Verified live 2026-12-26: Hindi `919.69ms` (`'Restart करने से पहले CNC-04 coolant pump check कर लीजिए।'`), Kannada `1429.66ms` (`'Restart ಮಾಡೋ ಮೊದಲು spindle lubrication check ಮಾಡಿ.'`).
+
+## Product G — Sarvam Prism (`sarvam-prism`) — Operational Classification
+- Endpoint: `POST https://api.sarvam.ai/v2/systemone` (`Authorization: Bearer`, `output_tokens: 0`)
+- Returns normalized calibrated probabilities summing to `1.0` for `incident_type` and `review_queue`
+- Verified live 2026-12-26: `166.01ms` (`mechanical` `92.3%`) and `319.47ms` (`hydraulic_pneumatic` `96.2%` → `hydraulic_team`).
+- Safety boundary: routing aid only — never decides machine safety, urgency authorization, or hazardous work clearance.

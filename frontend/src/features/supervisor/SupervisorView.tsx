@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ShiftBriefingCard } from "../../components/ShiftBriefingCard";
+import { SmartAssistStrip } from "../../components/SmartAssistStrip";
 import { postWorkOrderAction } from "../../services/api";
 import type { OperationalSummary, UserPublic, WorkOrderPublic } from "../../types/system";
 
@@ -176,6 +177,13 @@ export function SupervisorView({
                     <p className="mt-1">
                       <strong>Symptoms:</strong> {wo.reported_symptoms.join(", ") || "None"}
                     </p>
+                    {wo.prism_classification && (
+                      <p className="mt-1">
+                        <strong>Prism Triage:</strong> {wo.prism_classification.incident_type.choice} (
+                        {(wo.prism_classification.incident_type.confidence * 100).toFixed(0)}%) →{" "}
+                        {wo.prism_classification.review_queue.choice}
+                      </p>
+                    )}
                     <p className="mt-1">
                       <strong>Technician:</strong> {wo.assigned_technician_name ?? "Unassigned"}
                     </p>
@@ -194,6 +202,8 @@ export function SupervisorView({
                     )}
                   </div>
                 </div>
+
+                <SmartAssistStrip token={token} workOrder={wo} defaultTranslateLang="en-IN" />
 
                 {(wo.status === "PENDING_APPROVAL" ||
                   wo.status === "APPROVED" ||

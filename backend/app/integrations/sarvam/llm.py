@@ -189,3 +189,59 @@ class SarvamLLMService:
                 request_id=request_id,
             )
         return content.strip(), request_id, latency_ms
+
+    async def generate_ops_insight(
+        self,
+        *,
+        pillar: str,
+        stats_snapshot: dict[str, Any],
+        language_code: str = "en-IN",
+    ) -> tuple[str, str | None, float]:
+        """Generate a concise executive recommendation grounded ONLY in submitted numbers."""
+        model = "sarvam-105b-conversations"
+        lang_name = {
+            "en-IN": "English",
+            "hi-IN": "Hindi (Devanagari script)",
+            "kn-IN": "Kannada (Kannada script)",
+        }.get(language_code, "English")
+        focus = {
+            "inflation": "supplier renegotiation, margin protection, and cost pass-through",
+            "inventory": "shortage prevention, excess stock cash release, and at-risk jobs",
+            "trends": "quality alerts, delivery speed, and evolving customer demand",
+        }.get(pillar, "operations")
+        system_prompt = (
+            f"Write 3 short plain sentences in {lang_name} advising a manufacturing SME owner "
+            f"on {focus}. Use ONLY facts and numbers in the JSON snapshot. "
+            "Never invent market prices or competitor stats. No markdown or emojis."
+        )
+        body: dict[str, Any] = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": json.dumps(stats_snapshot)},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 512,
+        }
+        payload, latency_ms = await self._client.request_json(
+            "POST",
+            "/v2/chat/completions",
+            json_body=body,
+            use_bearer_auth=True,
+        )
+        request_id = payload.get("id") or payload.get("request_id")
+        choices = payload.get("choices")
+        message = (
+            choices[0].get("message")
+            if isinstance(choices, list) and choices and isinstance(choices[0], dict)
+            else None
+        )
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, str) or not content.strip():
+            raise SarvamResponseError(
+                "Sarvam returned empty ops insight.",
+                status_code=502,
+                error_code="empty_insight_content",
+                request_id=request_id,
+            )
+        return content.strip(), request_id, latency_ms

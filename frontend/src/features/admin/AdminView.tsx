@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { MachineQRModal } from "../../components/MachineQRModal";
-import { ShiftBriefingCard } from "../../components/ShiftBriefingCard";
+import { IntelligencePanel } from "../intelligence/IntelligencePanel";
+import { CommandCenterView } from "./CommandCenterView";
+import { ExecutiveSuite } from "./ExecutiveSuite";
 import {
   createMachine,
   downloadMaintenanceCsv,
@@ -25,13 +27,13 @@ interface AdminViewProps {
 export function AdminView({
   token,
   machines,
-  summary,
+  summary: _summary,
   sarvamConfigured,
   onRefresh,
 }: AdminViewProps) {
-  const [subTab, setSubTab] = useState<"overview" | "machines" | "audit" | "diagnostics">(
-    "overview"
-  );
+  const [subTab, setSubTab] = useState<
+    "command" | "executive" | "machines" | "intelligence" | "audit" | "diagnostics"
+  >("command");
   const [rateDrafts, setRateDrafts] = useState<Record<string, string>>({});
   const [audits, setAudits] = useState<AuditEventPublic[]>([]);
   const [newCode, setNewCode] = useState("");
@@ -94,8 +96,10 @@ export function AdminView({
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2">
         {[
-          { id: "overview", label: "Cost Savings & Overview" },
+          { id: "command", label: "Command Center" },
+          { id: "executive", label: "Margin, Inventory & Trends" },
           { id: "machines", label: `Machines & Rates (${machines.length})` },
+          { id: "intelligence", label: "Manuals & AI Tools" },
           { id: "audit", label: "Audit Trail" },
           { id: "diagnostics", label: "AI Diagnostics" },
         ].map((tItem) => (
@@ -125,63 +129,8 @@ export function AdminView({
         </div>
       )}
 
-      {subTab === "overview" && summary && (
-        <div className="space-y-4">
-          <ShiftBriefingCard token={token} />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-xs text-slate-500">AI Cache Hit Rate</div>
-              <div className="mt-1 text-2xl font-semibold text-slate-900">
-                {summary.ai_usage.cache_hit_rate_percent}%
-              </div>
-              <div className="text-xs text-slate-500">
-                {summary.ai_usage.total_cache_hits} cached / {summary.ai_usage.total_live_calls}{" "}
-                live calls
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-xs text-slate-500">Duplicate Tickets Prevented</div>
-              <div className="mt-1 text-2xl font-semibold text-emerald-700">
-                {summary.duplicate_submissions_prevented}
-              </div>
-              <div className="text-xs text-slate-500">Idempotency protected</div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-xs text-slate-500">Measured Downtime</div>
-              <div className="mt-1 text-2xl font-semibold text-slate-900">
-                {summary.total_measured_downtime_minutes} min
-              </div>
-              <div className="text-xs text-slate-500">Across {summary.total_work_orders} WOs</div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-xs text-slate-500">Est. Downtime Cost</div>
-              <div className="mt-1 text-2xl font-semibold text-slate-900">
-                {summary.estimated_downtime_cost_inr !== null
-                  ? `₹${summary.estimated_downtime_cost_inr.toLocaleString("en-IN")}`
-                  : "Rate not set"}
-              </div>
-              <div className="text-xs text-slate-500">
-                {summary.machines_with_cost_rate}/{summary.total_machines} machines rated
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="text-sm font-semibold text-slate-900">Repeat-Issue Machines</h3>
-            {summary.repeat_issue_machines.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-500">No repeat-issue machines yet.</p>
-            ) : (
-              <ul className="mt-2 space-y-1 text-sm text-slate-700">
-                {summary.repeat_issue_machines.map((rm) => (
-                  <li key={rm.machine_id}>
-                    <strong>{rm.machine_code}</strong>: {rm.work_order_count} work orders recorded
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="mt-3 text-xs text-slate-500">{summary.note}</p>
-          </div>
-        </div>
+      {subTab === "command" && (
+        <CommandCenterView token={token} onNavigateTab={(t) => setSubTab(t)} />
       )}
 
       {subTab === "machines" && (
@@ -316,6 +265,10 @@ export function AdminView({
         </div>
       )}
 
+      {subTab === "executive" && <ExecutiveSuite token={token} />}
+      {subTab === "intelligence" && (
+        <IntelligencePanel token={token} machines={machines} canUploadManuals />
+      )}
       {subTab === "diagnostics" && <SarvamTestPanel configured={sarvamConfigured} />}
       {qrMachine && (
         <MachineQRModal machine={qrMachine} onClose={() => setQrMachine(null)} />

@@ -47,5 +47,9 @@ def system_status() -> SystemStatusResponse:
             "stt": settings.sarvam_stt_model,
             "llm": settings.sarvam_llm_model,
             "tts": settings.sarvam_tts_model,
+            "vision": settings.sarvam_vision_model,
+            "embeddings": settings.sarvam_embedding_model,
+            "translate": settings.sarvam_translate_model,
+            "prism": settings.sarvam_prism_model,
         },
     )

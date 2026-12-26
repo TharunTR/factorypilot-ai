@@ -24,6 +24,13 @@ from app.schemas.domain import (
     WorkOrderPublic,
     WorkOrderStatus,
 )
+from app.schemas.intelligence import ManualDocumentPublic, PrismClassifyResponse
+from app.schemas.operations_intel import (
+    CostLinePublic,
+    CustomerFeedbackPublic,
+    InventoryItemPublic,
+    ProductionJobPublic,
+)
 from app.services.cost_saver import AICostSaver
 from app.workflows.state_machine import OPEN_WORK_ORDER_STATUSES
 
@@ -86,6 +93,7 @@ class WorkOrderRecord:
     proposed_priority: ProposedPriority
     extraction_status: ExtractionStatus
     ai_extracted: BreakdownExtractionResult | None = None
+    prism_classification: PrismClassifyResponse | None = None
     missing_fields: list[str] = field(default_factory=list)
     clarification_questions: list[str] = field(default_factory=list)
     clarification_qa: list[ClarificationItem] = field(default_factory=list)
@@ -98,6 +106,8 @@ class WorkOrderRecord:
     technician_notes: str | None = None
     work_performed_summary: str | None = None
     verification_notes: str | None = None
+    required_part_skus: list[str] = field(default_factory=list)
+    parts_used: list[dict[str, Any]] = field(default_factory=list)
     created_at: datetime = field(default_factory=utc_now)
     approved_at: datetime | None = None
     started_at: datetime | None = None
@@ -107,6 +117,25 @@ class WorkOrderRecord:
     status_history: list[StatusHistoryEntry] = field(default_factory=list)
     activities: list[MaintenanceActivityEntry] = field(default_factory=list)
     ai_records: list[AIProcessingRecord] = field(default_factory=list)
+
+
+@dataclass
+class ManualDocumentRecord:
+    id: str
+    factory_id: str
+    machine_id: str | None
+    filename: str
+    mode: str
+    job_id: str | None
+    status: str
+    model: str
+    extracted_text: str | None = None
+    extracted_data: dict[str, Any] | None = None
+    annotations: dict[str, Any] | None = None
+    chunks: list[str] = field(default_factory=list)
+    error_detail: str | None = None
+    created_at: datetime = field(default_factory=utc_now)
+    updated_at: datetime = field(default_factory=utc_now)
 
 
 class InMemoryFactoryStore:
@@ -120,6 +149,12 @@ class InMemoryFactoryStore:
         self.machines: dict[str, MachineRecord] = {}
         self.work_orders: dict[str, WorkOrderRecord] = {}
         self.idempotency_index: dict[tuple[str, str], str] = {}
+        self.manuals: dict[str, ManualDocumentRecord] = {}
+        self.embeddings: dict[str, list[float]] = {}
+        self.cost_lines: dict[str, CostLinePublic] = {}
+        self.inventory_items: dict[str, InventoryItemPublic] = {}
+        self.production_jobs: dict[str, ProductionJobPublic] = {}
+        self.customer_feedback: dict[str, CustomerFeedbackPublic] = {}
         self.audit_events: list[AuditEventPublic] = []
         self._seed(demo_password or get_settings().demo_user_password)
 
@@ -426,6 +461,7 @@ class InMemoryFactoryStore:
                 proposed_priority=wo.proposed_priority,
                 extraction_status=wo.extraction_status,
                 ai_extracted=wo.ai_extracted,
+                prism_classification=wo.prism_classification,
                 missing_fields=list(wo.missing_fields),
                 clarification_questions=list(wo.clarification_questions),
                 clarification_qa=list(wo.clarification_qa),
@@ -442,6 +478,8 @@ class InMemoryFactoryStore:
                 technician_notes=wo.technician_notes,
                 work_performed_summary=wo.work_performed_summary,
                 verification_notes=wo.verification_notes,
+                required_part_skus=list(wo.required_part_skus),
+                parts_used=list(wo.parts_used),
                 created_at=wo.created_at,
                 approved_at=wo.approved_at,
                 started_at=wo.started_at,
@@ -453,6 +491,27 @@ class InMemoryFactoryStore:
                 activities=list(wo.activities),
                 ai_records=list(wo.ai_records),
             )
+
+    def to_manual_public(self, doc: ManualDocumentRecord) -> ManualDocumentPublic:
+        machine = self.machines.get(doc.machine_id) if doc.machine_id else None
+        return ManualDocumentPublic(
+            id=doc.id,
+            factory_id=doc.factory_id,
+            machine_id=doc.machine_id,
+            machine_code=machine.machine_code if machine else None,
+            filename=doc.filename,
+            mode=doc.mode,  # type: ignore[arg-type]
+            job_id=doc.job_id,
+            status=doc.status,
+            model=doc.model,
+            extracted_text=doc.extracted_text,
+            extracted_data=doc.extracted_data,
+            annotations=doc.annotations,
+            chunk_count=len(doc.chunks),
+            error_detail=doc.error_detail,
+            created_at=doc.created_at,
+            updated_at=doc.updated_at,
+        )
 
 
 _STORE = InMemoryFactoryStore()

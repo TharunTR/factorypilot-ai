@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SmartAssistStrip } from "../../components/SmartAssistStrip";
 import { postWorkOrderAction } from "../../services/api";
 import type { WorkOrderPublic } from "../../types/system";
 
@@ -75,6 +76,8 @@ export function TechnicianView({ token, workOrders, onRefresh }: TechnicianViewP
                 <strong>Symptoms:</strong> {wo.reported_symptoms.join(", ") || "Not specified"}
               </p>
             </div>
+
+            <SmartAssistStrip token={token} workOrder={wo} defaultTranslateLang="kn-IN" />
 
             {wo.status === "ASSIGNED" && (
               <button
