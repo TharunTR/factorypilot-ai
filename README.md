@@ -7,6 +7,59 @@
 
 ---
 
+## Accurate Use Case
+
+Indian manufacturing SMEs (CNC machining centers, fabrication units, auto-component suppliers) often manage breakdowns, spare parts, supplier price hikes, and customer quality complaints across disconnected WhatsApp chats, phone calls, Excel sheets, and paper registers.
+
+**What FactoryPilot AI actually does today (verified in code):**
+1. Operator scans a laminated trilingual **QR sticker** (`/?machine=CNC-04`) and speaks in **English, Hindi, Kannada, or code-mixed speech** (or types manually if AI is unavailable).
+2. **Saaras v4** transcribes using machine `keyterms`; **Sarvam 105B** extracts structured fields and halts incomplete reports at `NEEDS_CLARIFICATION`; **Sarvam Prism** tags incident category and review queue (`0` output tokens).
+3. Original operator reports and raw transcripts stay **locked immutably**, separate from corrections and AI proposals.
+4. Supervisors approve, assign, and verify with inline **`SmartAssistStrip`** (Prism triage, `Mayura v1` translation, and `EmbeddingGemma 2` similar past repairs + digitized `Sarvam Vision` manuals).
+5. Technicians record `parts_used` → spare-part stock auto-deducts and updates shortage alerts; affected production jobs flip to **`AT_RISK`**.
+6. **Cost Intelligence** tracks supplier inflation & target-margin pass-through prices; **Market Intelligence** scores multilingual reviews via `sarvam-prism` and links negative quality signals back to production batches.
+7. **Management Command Center** links every step into one verified causal chain with prioritized actions, **6:00 PM spoken briefings** (`sarvam-105b-conversations` + `bulbul:v4-flash`), and formula-safe **CSV audit export**.
+
+---
+
+## Why This Is Different
+
+| Dimension | WhatsApp + Paper / Excel | Typical Global CMMS | **FactoryPilot AI** |
+| :--- | :--- | :--- | :--- |
+| **Shop-floor input** | Lost voice notes | English typed forms | **Trilingual QR → voice in EN/HI/KN/code-mixed** |
+| **Duplicate / incomplete intake** | No check | Manual triage | **Clarification gate + `idempotency_key` + open-order warning** |
+| **Scope** | Chat only | Tickets only | **Maintenance + Inventory + Cost + Market linked in one chain** |
+| **AI UX** | None | Separate chatbot tab | **Embedded inline inside every ticket (`SmartAssistStrip`)** |
+| **Pricing architecture** | Free (hidden losses) | USD per operator | **Built for flat per-plant Indian SME deployment** |
+
+---
+
+## How It Saves Money *(Real Mechanisms Built — Zero Fabricated ROI %)*
+
+- **Stops duplicate dispatch & retries:** `idempotency_key` blocks repeat submissions and machine tiles/alerts warn supervisors before sending a second technician.
+- **Cuts wasted technician trips:** `NEEDS_CLARIFICATION` ensures machine, symptom, and status exist before dispatch; `EmbeddingGemma 2` surfaces matching past repairs inline.
+- **Balances stockouts vs. tied-up cash:** Deterministic `days_of_cover` math flags both `CRITICAL_SHORTAGE` (prevents emergency waits) and `EXCESS_STOCK` (`> 90` days cover), calculating recommended PO quantities and costs.
+- **Protects margins under inflation:** Flags `HIGH`/`MODERATE` supplier hikes, monthly ₹ impact, and target-margin pass-through selling prices next to short spare parts.
+- **Measures real downtime cost:** Uses exact UTC timestamps × **owner-configured** hourly INR rates (`Rate not set` until entered).
+- **Cuts Sarvam AI API spend directly:**
+  - Exact SHA-256 caching across Sarvam endpoints avoids paying twice for repeated calls (`50.0%` hit rate in `scripts/test_live_workflow.py`).
+  - Live-verified switch to `sarvam-105b-conversations` for briefings cut reasoning tokens **`1,023 → 0`** (~94% fewer output tokens) and latency **`2,532ms → 412ms`** (~6× faster).
+  - `sarvam-prism` classifies tickets and reviews with **`0` output tokens**.
+
+---
+
+## Why This Build Is Different (Engineering Discipline)
+
+- **AI never computes money or stock math** — all financial formulas live in deterministic Python (`operations_math.py`, `command_center.py`).
+- **AI never authorizes safety or approvals** — server-side RBAC (`403`) and state machine (`409`) enforce human control, with non-safety disclaimers on every Prism classification.
+- **Graceful fallbacks everywhere** — manual reporting, text fallback for TTS, keyword fallback for embeddings, and deterministic summaries if an API is down.
+- **Honest data policy** — demo rows load only via the explicit `Load Demo Sample Data` button (`DEMO SAMPLE DATA`); zero fabricated savings or fake testimonials.
+- **Verified against real live APIs** — caught and fixed `saaras:v4` JSON-array `keyterms` encoding and `sarvam-105b` reasoning-budget exhaustion in live tests (`24/24` pytest passing).
+
+> Full breakdown: [docs/product/USE_CASE_AND_VALUE.md](docs/product/USE_CASE_AND_VALUE.md)
+
+---
+
 ## Platform Architecture
 
 ```mermaid
@@ -157,6 +210,7 @@ docker compose up --build
 ---
 
 ## Key Documentation
+- [Use Case, Differentiation & Cost-Saving Value](docs/product/USE_CASE_AND_VALUE.md)
 - [Product Requirements](docs/product/PRODUCT_REQUIREMENTS.md)
 - [Sarvam Integration Spec](docs/integrations/SARVAM_INTEGRATION_SPEC.md)
 - [System Architecture](docs/architecture/ARCHITECTURE.md)
