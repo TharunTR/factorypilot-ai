@@ -170,42 +170,109 @@ factorypilot-ai/
 
 ---
 
-## Quick Start
+## How to Run (Step-by-Step)
 
-### 1. Environment Setup
+### Prerequisites
+- **Python 3.11+** (recommended: [`uv`](https://docs.astral.sh/uv/))
+- **Node.js 20+** and `npm`
+- **Sarvam AI API key** *(optional — app runs in manual mode without a key)* from https://indus.sarvam.ai/key-management
+- **Docker** *(optional, for containerized run)*
+
+### 1. Clone & Configure Environment
 ```bash
-cp .env.example .env
-# Set SARVAM_API_KEY locally inside .env (NEVER commit .env)
+git clone https://github.com/TharunTR/factorypilot-ai.git
+cd factorypilot-ai
 ```
 
-### 2. Backend (FastAPI)
+**Windows (PowerShell):**
+```powershell
+Copy-Item .env.example .env
+```
+
+**macOS / Linux:**
+```bash
+cp .env.example .env
+```
+
+Open `.env` and set `SARVAM_API_KEY=<your_key>` (never commit `.env`). Leave it blank if you only want to explore manual workflows.
+
+### 2. Start Backend (FastAPI — Terminal 1)
+**Windows (PowerShell):**
+```powershell
+cd backend
+uv venv --python 3.12
+uv pip install --python .venv\Scripts\python.exe -e ".[dev]"
+.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+**macOS / Linux:**
 ```bash
 cd backend
 uv venv --python 3.12
-uv pip install --python .venv/Scripts/python.exe -e ".[dev]"
-.venv/Scripts/uvicorn.exe app.main:app --reload --port 8000
+uv pip install --python .venv/bin/python -e ".[dev]"
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### 3. Frontend (React + TypeScript + Vite + Tailwind)
+- Health check: `http://127.0.0.1:8000/health`
+- Readiness check: `http://127.0.0.1:8000/ready`
+- Swagger API docs: `http://127.0.0.1:8000/docs`
+
+### 3. Start Frontend (React + Vite — Terminal 2)
 ```bash
 cd frontend
 npm install
-npm run dev -- --port 5173
+npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open `http://127.0.0.1:5173/` (or `http://127.0.0.1:5173/?machine=CNC-04` for QR scan mode).  
-API Swagger docs: `http://127.0.0.1:8000/docs`.
+### 4. Open & Try the Connected Workflow
+- **Main app:** `http://127.0.0.1:5173/`
+- **QR Scan Mode demo (`CNC-04`):** `http://127.0.0.1:5173/?machine=CNC-04`
 
-### 4. Run Tests & Checks
+Click any station card on the **Select Your Station** screen (seeded demo password: `factorypilot-demo`, override with `DEMO_USER_PASSWORD` in `.env`):
+
+| Role | Seeded Email | What to Try |
+| :--- | :--- | :--- |
+| **Operator** | `operator@demo.factory` | Scan QR link, tap mic (or type), review transcript, clarify, submit |
+| **Supervisor** | `supervisor@demo.factory` | Review Original vs. AI, use inline **Smart Assist** (Prism + Mayura + EmbeddingGemma 2), approve, assign, verify & close |
+| **Technician** | `technician@demo.factory` | Accept job, translate report, log progress, submit repair with `parts_used` |
+| **Factory Admin** | `admin@demo.factory` | Click **Load Demo Sample Data** on **Command Center** to see all 4 pillars + **6:00 PM Spoken Briefing** + **CSV export** + **Print QR** |
+
+*(Note: Storage is currently in-memory — restarting the backend resets session records cleanly.)*
+
+### 5. Run Automated Tests, Lint & Build
+**Windows (PowerShell):**
+```powershell
+cd backend
+.venv\Scripts\ruff.exe check app ..\scripts
+.venv\Scripts\pytest.exe
+
+cd ..\frontend
+npm run typecheck
+npm run build
+```
+
+**macOS / Linux:**
 ```bash
-cd backend && .venv/Scripts/ruff.exe check app ../scripts && .venv/Scripts/pytest.exe
-cd frontend && npm run typecheck && npm run build
+cd backend && .venv/bin/ruff check app ../scripts && .venv/bin/pytest
+cd ../frontend && npm run typecheck && npm run build
 ```
 
-### 5. Docker Compose
+### 6. Run Live Sarvam AI Smoke Tests (requires `SARVAM_API_KEY` in `.env`)
+```bash
+# Test Sarvam 105B + Bulbul v4-flash (and optional <=30s audio for Saaras v4)
+backend/.venv/Scripts/python.exe scripts/test_sarvam_api.py --save-tts data/test_bulbul.wav
+backend/.venv/Scripts/python.exe scripts/test_sarvam_api.py --audio data/test_bulbul.wav
+
+# Test full E2E breakdown workflow + exact-hash AI caching + downtime INR math
+backend/.venv/Scripts/python.exe scripts/test_live_workflow.py
+```
+
+### 7. Run with Docker Compose (Optional)
 ```bash
 docker compose up --build
 ```
+- Frontend: `http://localhost:3000`
+- Backend: `http://localhost:8000` (`http://localhost:8000/docs`)
 
 ---
 
