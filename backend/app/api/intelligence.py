@@ -1,5 +1,6 @@
 """Intelligence API: Sarvam Vision, EmbeddingGemma 2 search, Mayura translate, Prism classify."""
 
+import hashlib
 import json
 import uuid
 from typing import Annotated, Any, Literal
@@ -249,9 +250,10 @@ async def semantic_search(
                     ],
                 )
             )
+            text_digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
             candidates.append(
                 (
-                    f"wo:{wo.id}:{len(text)}",
+                    f"wo:{wo.id}:{text_digest}",
                     "work_order",
                     wo.id,
                     m_code,

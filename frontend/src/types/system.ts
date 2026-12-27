@@ -300,3 +300,118 @@ export interface OperationalSummary {
   ai_usage: AIUsageSummary;
   note: string;
 }
+
+// ---- Structured Manufacturing Intelligence (5 capabilities) ----
+
+export interface DepartmentImpactView {
+  department:
+    | "maintenance"
+    | "inventory"
+    | "procurement"
+    | "production"
+    | "finance"
+    | "customer_operations";
+  label: string;
+  status: "CRITICAL" | "AT_RISK" | "ATTENTION" | "NORMAL";
+  headline: string;
+  metrics: Record<string, unknown>;
+  items: string[];
+}
+
+export interface ConnectedImpactReport {
+  factory_id: string;
+  overall_risk_level: string;
+  machine_filter: string | null;
+  departments: DepartmentImpactView[];
+  chain_count: number;
+  recommended_actions: string[];
+  note: string;
+}
+
+export interface WarningSignal {
+  id: string;
+  machine_id: string;
+  machine_code: string;
+  signal_type:
+    | "RECURRING_BREAKDOWNS"
+    | "SHORTENING_INTERVAL"
+    | "REPEATED_PART_CONSUMPTION"
+    | "RECURRING_CATEGORY";
+  severity: "HIGH" | "MEDIUM" | "LOW";
+  title: string;
+  evidence: string[];
+  recommendation: string;
+}
+
+export interface EarlyWarningReport {
+  factory_id: string;
+  total_signals: number;
+  machines_flagged: string[];
+  signals: WarningSignal[];
+  methodology_note: string;
+}
+
+export interface FactoryMemoryHit {
+  source_type: "work_order" | "repair_note" | "manual" | "spare_part";
+  source_id: string;
+  title: string;
+  machine_code: string | null;
+  snippet: string;
+  resolution_summary: string | null;
+  parts_used: string[];
+  score: number;
+}
+
+export interface FactoryMemoryResponse {
+  question: string;
+  model: string;
+  indexed_records: number;
+  hits: FactoryMemoryHit[];
+  synthesized_answer: string;
+  fallback_used: boolean;
+  latency_ms: number;
+  note: string;
+}
+
+export interface ScenarioOption {
+  option_id: "wait_existing_supplier" | "alternative_supplier" | "reroute_machine";
+  title: string;
+  expected_downtime_hours: number | null;
+  estimated_downtime_cost_inr: number | null;
+  estimated_purchase_cost_inr: number;
+  estimated_additional_cost_inr: number;
+  estimated_total_cost_inr: number | null;
+  schedule_impact: string;
+  assumptions: string[];
+  available: boolean;
+}
+
+export interface SimulatorResponse {
+  machine_code: string | null;
+  sku: string | null;
+  hourly_rate_inr: number | null;
+  hourly_rate_source: string;
+  scenarios: ScenarioOption[];
+  recommended_option_id: string | null;
+  recommendation_reason: string;
+  missing_assumptions: string[];
+  disclaimer: string;
+}
+
+export interface CopilotResponse {
+  query: string;
+  intent: string;
+  tool_used: string;
+  language_code: string;
+  answer_text: string;
+  data: Record<string, unknown>;
+  sources: string[];
+  llm_model: string;
+  llm_fallback_used: boolean;
+  llm_latency_ms: number;
+  audio_base64: string | null;
+  audio_codec: string;
+  tts_fallback_used: boolean;
+  tts_latency_ms: number;
+  safety_notice: string;
+}

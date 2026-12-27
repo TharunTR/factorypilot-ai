@@ -302,7 +302,7 @@ async def create_work_order(
                 and wo.ai_extracted.reported_operating_status != OperatingStatus.UNKNOWN
             ):
                 wo.reported_operating_status = wo.ai_extracted.reported_operating_status
-            if payload.proposed_priority == wo.proposed_priority:
+            if "proposed_priority" not in payload.model_fields_set:
                 wo.proposed_priority = wo.ai_extracted.proposed_priority
             wo.clarification_questions = list(wo.ai_extracted.clarification_questions)
             wo.uncertainty_flags.extend(wo.ai_extracted.uncertainty_flags)
@@ -667,13 +667,35 @@ def complete_work_order(
     wo.completed_at = utc_now()
 
     if payload.parts_used:
-        wo.parts_used = [p.model_dump() for p in payload.parts_used]
-        items_by_sku = {item.sku.upper(): item for item in store.inventory_items.values()}
+        items_by_sku = {
+            item.sku.upper(): item
+            for item in store.inventory_items.values()
+            if item.factory_id == wo.factory_id
+        }
+        # Aggregate requested quantities per SKU and validate stock atomically before mutating.
+        requested_by_sku: dict[str, float] = {}
         for used in payload.parts_used:
-            inv = items_by_sku.get(used.sku.strip().upper())
+            sku_key = used.sku.strip().upper()
+            requested_by_sku[sku_key] = round(requested_by_sku.get(sku_key, 0.0) + used.qty, 2)
+
+        for sku_key, req_qty in requested_by_sku.items():
+            inv = items_by_sku.get(sku_key)
+            if inv is not None and req_qty > inv.on_hand_qty:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"Insufficient stock for SKU '{inv.sku}': "
+                        f"requested {req_qty}, available {inv.on_hand_qty}."
+                    ),
+                )
+
+        # Deduct validated quantities and record audit events.
+        wo.parts_used = [p.model_dump() for p in payload.parts_used]
+        for sku_key, req_qty in requested_by_sku.items():
+            inv = items_by_sku.get(sku_key)
             if inv is None:
                 continue
-            new_qty = max(0.0, round(inv.on_hand_qty - used.qty, 2))
+            new_qty = round(inv.on_hand_qty - req_qty, 2)
             metrics = compute_inventory_metrics(
                 on_hand_qty=new_qty,
                 reorder_point=inv.reorder_point,
@@ -690,7 +712,7 @@ def complete_work_order(
                 event_type="SPARE_PART_CONSUMED",
                 entity_type="inventory",
                 entity_id=inv.id,
-                payload={"work_order_id": wo.id, "sku": inv.sku, "qty_used": used.qty},
+                payload={"work_order_id": wo.id, "sku": inv.sku, "qty_used": req_qty},
             )
 
     _append_status(
@@ -719,6 +741,40 @@ def verify_work_order(
         _append_status(
             wo, user, WorkOrderStatus.IN_PROGRESS, payload.verification_notes, store=store
         )
+        # Revert previously deducted spare parts so re-completion cannot double-deduct stock.
+        if wo.parts_used:
+            items_by_sku = {
+                item.sku.upper(): item
+                for item in store.inventory_items.values()
+                if item.factory_id == wo.factory_id
+            }
+            for used in wo.parts_used:
+                sku_raw = used["sku"] if isinstance(used, dict) else used.sku
+                qty_raw = float(used["qty"] if isinstance(used, dict) else used.qty)
+                inv = items_by_sku.get(str(sku_raw).strip().upper())
+                if inv is None:
+                    continue
+                new_qty = round(inv.on_hand_qty + qty_raw, 2)
+                metrics = compute_inventory_metrics(
+                    on_hand_qty=new_qty,
+                    reorder_point=inv.reorder_point,
+                    unit_cost_inr=inv.unit_cost_inr,
+                    avg_daily_usage=inv.avg_daily_usage,
+                    lead_time_days=inv.lead_time_days,
+                )
+                store.inventory_items[inv.id] = inv.model_copy(
+                    update={"on_hand_qty": new_qty, **metrics}
+                )
+                items_by_sku[inv.sku.upper()] = store.inventory_items[inv.id]
+                store.add_audit_event(
+                    factory_id=wo.factory_id,
+                    actor=user,
+                    event_type="SPARE_PART_REVERTED",
+                    entity_type="inventory",
+                    entity_id=inv.id,
+                    payload={"work_order_id": wo.id, "sku": inv.sku, "qty_reverted": qty_raw},
+                )
+            wo.parts_used = []
     return store.to_work_order_public(wo)
 
 

@@ -54,7 +54,8 @@ Indian manufacturing SMEs (CNC machining centers, fabrication units, auto-compon
 - **AI never authorizes safety or approvals** — server-side RBAC (`403`) and state machine (`409`) enforce human control, with non-safety disclaimers on every Prism classification.
 - **Graceful fallbacks everywhere** — manual reporting, text fallback for TTS, keyword fallback for embeddings, and deterministic summaries if an API is down.
 - **Honest data policy** — demo rows load only via the explicit `Load Demo Sample Data` button (`DEMO SAMPLE DATA`); zero fabricated savings or fake testimonials.
-- **Verified against real live APIs** — caught and fixed `saaras:v4` JSON-array `keyterms` encoding and `sarvam-105b` reasoning-budget exhaustion in live tests (`24/24` pytest passing).
+- **Verified against real live APIs** — caught and fixed `saaras:v4` JSON-array `keyterms` encoding and `sarvam-105b` reasoning-budget exhaustion in live tests (`31/31` pytest passing, plus live browser verification of `embeddinggemma-2`, `sarvam-105b-conversations`, and `bulbul:v4-flash`).
+- **Hardened multi-factory isolation & API protection** — auth + sliding-window rate limiting on `/api/v1/ai/*` and `/auth/login`, `fid`/`role` token claim cross-checks, strict `factory_id` scoping across `/ops/*`, `/command-center`, and `/mfg-intel/*`, atomic `parts_used` stock checks with `SEND_BACK` reversal, and deduplicated PO exposure.
 
 > Full breakdown: [docs/product/USE_CASE_AND_VALUE.md](docs/product/USE_CASE_AND_VALUE.md)
 
@@ -104,6 +105,17 @@ Consolidates every open breakdown into a single verified causal chain:
 - Prioritized, human-approved recommended actions
 - **6:00 PM Spoken Owner Briefing** (`sarvam-105b-conversations` + `bulbul:v4-flash`)
 
+### Manufacturing Intelligence Hub — 5 Structured Tools (`/api/v1/mfg-intel`)
+Available to **Factory Admin** and **Line Supervisor** under **`Intelligence Hub (5 Tools)`**:
+
+| # | Tool | Endpoint | What It Does | Safety / Honesty Boundary |
+| :- | :--- | :--- | :--- | :--- |
+| 1 | **Connected 6-Dept Impact Report** | `GET /api/v1/mfg-intel/impact-report` (`?machine_code=`) | Unified breakdown view across **Maintenance, Inventory, Procurement, Production, Finance, and Customer Operations** with deduplicated PO exposure & coordinated actions. | Computed strictly from live factory-scoped records; zero fabricated estimates. |
+| 2 | **Early Warning Intelligence** | `GET /api/v1/mfg-intel/early-warnings` | Detects recurring symptoms, recurring Prism categories, shortening inter-breakdown intervals, and repeated spare-part consumption on a machine. | Historical-pattern risk detection only — **NOT** real-time sensor failure prediction. |
+| 3 | **Factory Memory Engine** | `POST /api/v1/mfg-intel/memory/ask` | Semantic recall across past breakdown reports, technician repair notes, digitized manuals, and spare-part records (`EmbeddingGemma 2`, keyword fallback). Live verified (`1168ms`). | Cites source IDs, resolutions & parts used; falls back cleanly if embeddings fail. |
+| 4 | **Cost Consequence Simulator** | `POST /api/v1/mfg-intel/simulate` | Side-by-side comparison of **Wait for existing supplier**, **Alternative supplier**, and **Reroute to another available machine** using owner-supplied quotes and configured downtime rates. | Deterministic Python math; flags missing assumptions instead of inventing prices or rates. |
+| 5 | **Multilingual Factory Copilot** | `POST /api/v1/mfg-intel/copilot` | Voice (`Saaras v4`) or text (`EN`/`HI`/`KN`) Q&A routed to safe read-only tools (`top_downtime_machines`, `low_stock_parts`, `financial_impact`, `early_warnings`, `shift_briefing`, `factory_memory`, `connected_impact`) with optional `Bulbul v4-flash` audio. Live verified (`429ms` + `0:29` audio). | Read-only + RBAC tool gating (Operators blocked from financial/executive tools); never modifies records or approves work. |
+
 ---
 
 ## Sarvam AI Integration (7 Verified Products)
@@ -151,18 +163,18 @@ After connecting the full chain, **no further feature expansion**. Engineering c
 ```text
 factorypilot-ai/
 ├── backend/app/
-│   ├── api/                 # auth, machines, work_orders, analytics, command_center, intelligence, operations_intel, ai
-│   ├── core/                # config, logging, security (scrypt + HMAC JWT)
+│   ├── api/                 # auth, machines, work_orders, analytics, command_center, manufacturing_intel, intelligence, operations_intel, ai
+│   ├── core/                # config, logging, security (scrypt + HMAC JWT), rate_limit
 │   ├── integrations/sarvam/ # client, errors, stt, llm, tts, vision, embeddings, translate, prism
 │   ├── repositories/        # in-memory store (swap-ready for PostgreSQL)
-│   ├── schemas/             # strict Pydantic v2 models
-│   ├── services/            # command_center, cost_saver, operations_math
+│   ├── schemas/             # strict Pydantic v2 models (domain, ai, intelligence, operations_intel, manufacturing_intel)
+│   ├── services/            # command_center, impact_report, early_warnings, factory_memory, cost_simulator, copilot, cost_saver, operations_math
 │   ├── workflows/           # backend-enforced work-order state machine
-│   └── tests/               # Pytest unit & integration tests
+│   └── tests/               # Pytest unit & integration tests (31 passing)
 ├── frontend/src/
 │   ├── app/                 # App shell, Role Entry, EN/HI/KN switcher, QR deep-link
 │   ├── components/          # VoiceRecorder, SmartAssistStrip, ShiftBriefingCard, MachineQRModal
-│   └── features/            # operator, supervisor, technician, admin (CommandCenter, ExecutiveSuite), intelligence
+│   └── features/            # operator, supervisor, technician, admin (CommandCenter, ExecutiveSuite), manufacturing-intel (5-Tool Hub), intelligence
 ├── docs/                    # PRD, architecture, Sarvam spec, testing, security, hackathon checklists
 ├── scripts/                 # test_sarvam_api.py, test_live_workflow.py
 └── docker-compose.yml
@@ -233,9 +245,9 @@ Click any station card on the **Select Your Station** screen (seeded demo passwo
 | Role | Seeded Email | What to Try |
 | :--- | :--- | :--- |
 | **Operator** | `operator@demo.factory` | Scan QR link, tap mic (or type), review transcript, clarify, submit |
-| **Supervisor** | `supervisor@demo.factory` | Review Original vs. AI, use inline **Smart Assist** (Prism + Mayura + EmbeddingGemma 2), approve, assign, verify & close |
+| **Supervisor** | `supervisor@demo.factory` | Review Original vs. AI, use inline **Smart Assist** (Prism + Mayura + EmbeddingGemma 2), approve, assign, verify & close, or open **Intelligence Hub (5 Tools)** |
 | **Technician** | `technician@demo.factory` | Accept job, translate report, log progress, submit repair with `parts_used` |
-| **Factory Admin** | `admin@demo.factory` | Click **Load Demo Sample Data** on **Command Center** to see all 4 pillars + **6:00 PM Spoken Briefing** + **CSV export** + **Print QR** |
+| **Factory Admin** | `admin@demo.factory` | Click **Load Demo Sample Data** on **Command Center**, then explore **Intelligence Hub (5 Tools)** (6-Dept Impact, Early Warnings, Factory Memory, Cost Simulator, Factory Copilot), **6:00 PM Spoken Briefing**, **CSV export**, and **Print QR** |
 
 *(Note: Storage is currently in-memory — restarting the backend resets session records cleanly.)*
 

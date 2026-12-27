@@ -4,7 +4,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
+from app.api.deps import get_current_user, require_roles
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import limit_ai_requests
 from app.integrations.sarvam import (
     BulbulTTSService,
     SaarasSTTService,
@@ -12,7 +14,7 @@ from app.integrations.sarvam import (
     SarvamLLMService,
 )
 from app.integrations.sarvam.errors import SarvamError
-from app.repositories.in_memory import InMemoryFactoryStore, get_store
+from app.repositories.in_memory import InMemoryFactoryStore, UserRecord, get_store
 from app.schemas.ai import (
     ExtractionRequest,
     ExtractionResponse,
@@ -23,7 +25,7 @@ from app.schemas.ai import (
     SpeakResponse,
     TranscriptionResponse,
 )
-from app.schemas.domain import AIUsageSummary
+from app.schemas.domain import AIUsageSummary, UserRole
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -83,15 +85,21 @@ def ai_health(
 
 @router.get("/usage", response_model=AIUsageSummary)
 def ai_usage(
+    _user: Annotated[UserRecord, Depends(get_current_user)],
     store: Annotated[InMemoryFactoryStore, Depends(get_store)],
 ) -> AIUsageSummary:
     """Return real measured Sarvam API calls vs. cache hits (no fabricated savings)."""
     return store.cost_saver.summary()
 
 
-@router.post("/transcribe", response_model=TranscriptionResponse)
+@router.post(
+    "/transcribe",
+    response_model=TranscriptionResponse,
+    dependencies=[Depends(limit_ai_requests)],
+)
 async def transcribe_audio(
     file: Annotated[UploadFile, File(...)],
+    _user: Annotated[UserRecord, Depends(get_current_user)],
     stt: Annotated[SaarasSTTService, Depends(get_stt_service)],
     store: Annotated[InMemoryFactoryStore, Depends(get_store)],
     mode: Annotated[str, Form()] = "codemix",
@@ -128,9 +136,14 @@ async def transcribe_audio(
     return result
 
 
-@router.post("/extract", response_model=ExtractionResponse)
+@router.post(
+    "/extract",
+    response_model=ExtractionResponse,
+    dependencies=[Depends(limit_ai_requests)],
+)
 async def extract_breakdown(
     payload: ExtractionRequest,
+    _user: Annotated[UserRecord, Depends(get_current_user)],
     llm: Annotated[SarvamLLMService, Depends(get_llm_service)],
     settings: Annotated[Settings, Depends(get_settings)],
     store: Annotated[InMemoryFactoryStore, Depends(get_store)],
@@ -183,9 +196,14 @@ async def extract_breakdown(
     )
 
 
-@router.post("/speak", response_model=SpeakResponse)
+@router.post(
+    "/speak",
+    response_model=SpeakResponse,
+    dependencies=[Depends(limit_ai_requests)],
+)
 async def speak_text(
     payload: SpeakRequest,
+    _user: Annotated[UserRecord, Depends(get_current_user)],
     tts: Annotated[BulbulTTSService, Depends(get_tts_service)],
     store: Annotated[InMemoryFactoryStore, Depends(get_store)],
 ) -> SpeakResponse:
@@ -210,8 +228,15 @@ async def speak_text(
     return result
 
 
-@router.post("/smoke-test", response_model=SmokeTestResponse)
+@router.post(
+    "/smoke-test",
+    response_model=SmokeTestResponse,
+    dependencies=[Depends(limit_ai_requests)],
+)
 async def run_smoke_test(
+    _user: Annotated[
+        UserRecord, Depends(require_roles(UserRole.SUPERVISOR, UserRole.FACTORY_ADMIN))
+    ],
     llm: Annotated[SarvamLLMService, Depends(get_llm_service)],
     tts: Annotated[BulbulTTSService, Depends(get_tts_service)],
     settings: Annotated[Settings, Depends(get_settings)],

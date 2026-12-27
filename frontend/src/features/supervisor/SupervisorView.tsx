@@ -1,11 +1,20 @@
 import { useState } from "react";
 import { ShiftBriefingCard } from "../../components/ShiftBriefingCard";
 import { SmartAssistStrip } from "../../components/SmartAssistStrip";
+import { ManufacturingIntelHub } from "../manufacturing-intel/ManufacturingIntelHub";
 import { postWorkOrderAction } from "../../services/api";
-import type { OperationalSummary, UserPublic, WorkOrderPublic } from "../../types/system";
+import type {
+  MachinePublic,
+  OperationalSummary,
+  UserPublic,
+  WorkOrderPublic,
+} from "../../types/system";
+import type { UiLang } from "../../utils/i18n";
 
 interface SupervisorViewProps {
   token: string;
+  lang: UiLang;
+  machines: MachinePublic[];
   technicians: UserPublic[];
   workOrders: WorkOrderPublic[];
   summary: OperationalSummary | null;
@@ -14,12 +23,14 @@ interface SupervisorViewProps {
 
 export function SupervisorView({
   token,
+  lang,
+  machines,
   technicians,
   workOrders,
   summary,
   onRefresh,
 }: SupervisorViewProps) {
-  const [tab, setTab] = useState<"queue" | "verify" | "all">("queue");
+  const [tab, setTab] = useState<"queue" | "verify" | "all" | "intel">("queue");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [selectedTech, setSelectedTech] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -99,11 +110,12 @@ export function SupervisorView({
           { id: "queue", label: `Approval & Dispatch (${pendingApproval.length + approvedReady.length})` },
           { id: "verify", label: `Verify Completion (${pendingVerify.length})` },
           { id: "all", label: `All History (${workOrders.length})` },
+          { id: "intel", label: "Intelligence Hub (5 Tools)" },
         ].map((item) => (
           <button
             key={item.id}
             type="button"
-            onClick={() => setTab(item.id as "queue" | "verify" | "all")}
+            onClick={() => setTab(item.id as "queue" | "verify" | "all" | "intel")}
             className={`rounded-lg px-4 py-2 text-sm font-medium ${
               tab === item.id
                 ? "bg-slate-900 text-white"
@@ -115,7 +127,9 @@ export function SupervisorView({
         ))}
       </div>
 
-      {visible.length === 0 ? (
+      {tab === "intel" ? (
+        <ManufacturingIntelHub token={token} machines={machines} lang={lang} />
+      ) : visible.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
           No work orders in this queue.
         </div>

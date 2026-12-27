@@ -33,6 +33,15 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found or inactive.",
         )
+    token_fid = payload.get("fid")
+    token_role = payload.get("role")
+    if (token_fid is not None and token_fid != user.factory_id) or (
+        token_role is not None and token_role != user.role.value
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session token claims no longer match user record.",
+        )
     return user
 
 

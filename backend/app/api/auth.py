@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.deps import get_current_user
+from app.core.rate_limit import limit_auth_requests
 from app.core.security import create_access_token, verify_password
 from app.repositories.in_memory import InMemoryFactoryStore, UserRecord, get_store
 from app.schemas.domain import LoginRequest, LoginResponse, UserPublic
@@ -12,7 +13,7 @@ from app.schemas.domain import LoginRequest, LoginResponse, UserPublic
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/login", response_model=LoginResponse)
+@router.post("/login", response_model=LoginResponse, dependencies=[Depends(limit_auth_requests)])
 def login(
     payload: LoginRequest,
     store: Annotated[InMemoryFactoryStore, Depends(get_store)],

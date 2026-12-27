@@ -13,10 +13,11 @@ import type {
 } from "../../types/system";
 
 interface SarvamTestPanelProps {
+  token: string;
   configured: boolean | null;
 }
 
-export function SarvamTestPanel({ configured }: SarvamTestPanelProps) {
+export function SarvamTestPanel({ token, configured }: SarvamTestPanelProps) {
   const [smoke, setSmoke] = useState<SmokeTestResponse | null>(null);
   const [reportText, setReportText] = useState(
     "CNC-04 spindle is making a grinding noise and stopped during Shift A."
@@ -34,7 +35,7 @@ export function SarvamTestPanel({ configured }: SarvamTestPanelProps) {
     setBusy("smoke");
     setPanelError(null);
     try {
-      setSmoke(await runSarvamSmokeTest());
+      setSmoke(await runSarvamSmokeTest(token));
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : "Smoke test failed");
     } finally {
@@ -46,7 +47,7 @@ export function SarvamTestPanel({ configured }: SarvamTestPanelProps) {
     setBusy("extract");
     setPanelError(null);
     try {
-      setExtraction(await extractBreakdown(reportText, ["CNC-04", "VMC-02", "LATHE-01"]));
+      setExtraction(await extractBreakdown(token, reportText, ["CNC-04", "VMC-02", "LATHE-01"]));
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : "Extraction failed");
     } finally {
@@ -59,7 +60,7 @@ export function SarvamTestPanel({ configured }: SarvamTestPanelProps) {
     setBusy("stt");
     setPanelError(null);
     try {
-      const res = await transcribeAudio(audioFile);
+      const res = await transcribeAudio(token, audioFile);
       setTranscript(res);
       if (res.transcript) {
         setReportText(res.transcript);
@@ -75,7 +76,7 @@ export function SarvamTestPanel({ configured }: SarvamTestPanelProps) {
     setBusy("tts");
     setPanelError(null);
     try {
-      setTtsRes(await speakConfirmation(ttsText, ttsLang));
+      setTtsRes(await speakConfirmation(token, ttsText, ttsLang));
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : "TTS request failed");
     } finally {

@@ -59,7 +59,9 @@ def _evaluate_job_risk(
             reasons.append(f"Machine has {len(open_wos)} open breakdown(s): {', '.join(open_wos)}")
 
     items_by_sku = {
-        item.sku.upper(): item for item in store.inventory_items.values()
+        item.sku.upper(): item
+        for item in store.inventory_items.values()
+        if item.factory_id == factory_id
     }
     for sku in job.required_skus:
         inv = items_by_sku.get(sku.strip().upper())
@@ -73,8 +75,14 @@ def _evaluate_job_risk(
     )
 
 
-def _build_inflation_summary(store: InMemoryFactoryStore) -> InflationSummary:
-    items = sorted(store.cost_lines.values(), key=lambda i: i.monthly_cost_impact_inr, reverse=True)
+def _build_inflation_summary(
+    store: InMemoryFactoryStore, factory_id: str
+) -> InflationSummary:
+    items = sorted(
+        (c for c in store.cost_lines.values() if c.factory_id == factory_id),
+        key=lambda i: i.monthly_cost_impact_inr,
+        reverse=True,
+    )
     baseline = round(sum(i.baseline_unit_cost_inr * i.monthly_volume for i in items), 2)
     current = round(sum(i.current_unit_cost_inr * i.monthly_volume for i in items), 2)
     impact = round(current - baseline, 2)
@@ -94,8 +102,12 @@ def _build_inflation_summary(store: InMemoryFactoryStore) -> InflationSummary:
 def _build_inventory_overview(
     store: InMemoryFactoryStore, factory_id: str
 ) -> InventoryOverviewResponse:
-    items = list(store.inventory_items.values())
-    jobs = [_evaluate_job_risk(store, factory_id, j) for j in store.production_jobs.values()]
+    items = [i for i in store.inventory_items.values() if i.factory_id == factory_id]
+    jobs = [
+        _evaluate_job_risk(store, factory_id, j)
+        for j in store.production_jobs.values()
+        if j.factory_id == factory_id
+    ]
     return InventoryOverviewResponse(
         total_items=len(items),
         total_inventory_value_inr=round(sum(i.inventory_value_inr for i in items), 2),
@@ -110,8 +122,14 @@ def _build_inventory_overview(
     )
 
 
-def _build_trends_summary(store: InMemoryFactoryStore) -> TrendsSummaryResponse:
-    reviews = sorted(store.customer_feedback.values(), key=lambda r: r.created_at, reverse=True)
+def _build_trends_summary(
+    store: InMemoryFactoryStore, factory_id: str
+) -> TrendsSummaryResponse:
+    reviews = sorted(
+        (r for r in store.customer_feedback.values() if r.factory_id == factory_id),
+        key=lambda r: r.created_at,
+        reverse=True,
+    )
     sent_counts = Counter(r.sentiment.choice for r in reviews if r.sentiment)
     topic_counts = Counter(r.topic.choice for r in reviews if r.topic)
     action_counts = Counter(r.action_signal.choice for r in reviews if r.action_signal)
@@ -138,10 +156,10 @@ def _build_trends_summary(store: InMemoryFactoryStore) -> TrendsSummaryResponse:
 
 @router.get("/inflation", response_model=InflationSummary)
 def get_inflation_summary(
-    _user: Annotated[UserRecord, Depends(require_roles(*_ALLOWED_ROLES))],
+    user: Annotated[UserRecord, Depends(require_roles(*_ALLOWED_ROLES))],
     store: Annotated[InMemoryFactoryStore, Depends(get_store)],
 ) -> InflationSummary:
-    return _build_inflation_summary(store)
+    return _build_inflation_summary(store, user.factory_id)
 
 
 @router.post("/inflation/items", response_model=CostLinePublic, status_code=status.HTTP_201_CREATED)
@@ -159,6 +177,7 @@ def add_cost_line(
     )
     line = CostLinePublic(
         id=f"CST-{uuid.uuid4().hex[:6].upper()}",
+        factory_id=user.factory_id,
         item_name=payload.item_name.strip(),
         category=payload.category,
         supplier_name=payload.supplier_name.strip(),
@@ -203,7 +222,10 @@ def add_inventory_item(
     store: Annotated[InMemoryFactoryStore, Depends(get_store)],
 ) -> InventoryItemPublic:
     sku_upper = payload.sku.strip().upper()
-    if any(i.sku.upper() == sku_upper for i in store.inventory_items.values()):
+    if any(
+        i.factory_id == user.factory_id and i.sku.upper() == sku_upper
+        for i in store.inventory_items.values()
+    ):
         raise HTTPException(status_code=409, detail=f"SKU '{sku_upper}' already exists.")
     metrics = compute_inventory_metrics(
         on_hand_qty=payload.on_hand_qty,
@@ -214,6 +236,7 @@ def add_inventory_item(
     )
     item = InventoryItemPublic(
         id=f"INV-{uuid.uuid4().hex[:6].upper()}",
+        factory_id=user.factory_id,
         sku=sku_upper,
         name=payload.name.strip(),
         category=payload.category,
@@ -246,7 +269,7 @@ def update_inventory_item(
     store: Annotated[InMemoryFactoryStore, Depends(get_store)],
 ) -> InventoryItemPublic:
     existing = store.inventory_items.get(item_id)
-    if existing is None:
+    if existing is None or existing.factory_id != user.factory_id:
         raise HTTPException(status_code=404, detail="Inventory item not found.")
     updates = payload.model_dump(exclude_unset=True)
     merged = existing.model_copy(update=updates)
@@ -281,6 +304,7 @@ def add_production_job(
         raise HTTPException(status_code=400, detail="Unknown machine_id for this factory.")
     job = ProductionJobPublic(
         id=f"JOB-{uuid.uuid4().hex[:6].upper()}",
+        factory_id=user.factory_id,
         job_code=payload.job_code.strip().upper(),
         product_name=payload.product_name.strip(),
         machine_id=payload.machine_id,
@@ -311,10 +335,10 @@ def add_production_job(
 
 @router.get("/trends", response_model=TrendsSummaryResponse)
 def get_trends_summary(
-    _user: Annotated[UserRecord, Depends(require_roles(*_ALLOWED_ROLES))],
+    user: Annotated[UserRecord, Depends(require_roles(*_ALLOWED_ROLES))],
     store: Annotated[InMemoryFactoryStore, Depends(get_store)],
 ) -> TrendsSummaryResponse:
-    return _build_trends_summary(store)
+    return _build_trends_summary(store, user.factory_id)
 
 
 @router.post(
@@ -355,6 +379,7 @@ async def add_customer_feedback(
 
     entry = CustomerFeedbackPublic(
         id=f"FDB-{uuid.uuid4().hex[:6].upper()}",
+        factory_id=user.factory_id,
         product_name=payload.product_name.strip(),
         channel=payload.channel,
         text=payload.text.strip(),
@@ -394,7 +419,7 @@ async def generate_executive_insight(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AIInsightResponse:
     if payload.pillar == "inflation":
-        inf = _build_inflation_summary(store)
+        inf = _build_inflation_summary(store, user.factory_id)
         snap = {
             "items": inf.item_count,
             "monthly_impact_inr": inf.total_monthly_impact_inr,
@@ -429,7 +454,7 @@ async def generate_executive_insight(
             f"INR {inv.total_inventory_value_inr}. At-risk jobs: {inv.at_risk_jobs_count}."
         )
     else:
-        tr = _build_trends_summary(store)
+        tr = _build_trends_summary(store, user.factory_id)
         snap = {
             "total_reviews": tr.total_reviews,
             "sentiment": tr.sentiment_counts,
@@ -454,7 +479,7 @@ async def generate_executive_insight(
             return AIInsightResponse(
                 pillar=payload.pillar,
                 insight_text=text,
-                model="sarvam-105b-conversations",
+                model=settings.sarvam_llm_conversations_model,
                 fallback_used=False,
                 latency_ms=latency,
             )
@@ -480,7 +505,8 @@ async def seed_demo_data(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, object]:
     """Load clearly labeled sample records across all 3 executive pillars for live evaluation."""
-    if not store.cost_lines:
+    fid = user.factory_id
+    if not any(c.factory_id == fid for c in store.cost_lines.values()):
         samples = [
             CostLineCreate(
                 item_name="EN8 Steel Bar Stock",
@@ -515,7 +541,7 @@ async def seed_demo_data(
         for s in samples:
             add_cost_line(s, user, store)
 
-    if not store.inventory_items:
+    if not any(i.factory_id == fid for i in store.inventory_items.values()):
         inv_samples = [
             InventoryItemCreate(
                 sku="BRG-6205",
@@ -554,12 +580,18 @@ async def seed_demo_data(
         for s in inv_samples:
             add_inventory_item(s, user, store)
 
-    if not store.production_jobs:
+    if not any(j.factory_id == fid for j in store.production_jobs.values()):
+        factory_machines = [m for m in store.machines.values() if m.factory_id == fid]
+        sample_machine_id = (
+            "mch-cnc-04"
+            if any(m.id == "mch-cnc-04" for m in factory_machines)
+            else (factory_machines[0].id if factory_machines else None)
+        )
         add_production_job(
             ProductionJobCreate(
                 job_code="PO-2026-104",
                 product_name="Auto Shaft Flange Batch",
-                machine_id="mch-cnc-04",
+                machine_id=sample_machine_id,
                 target_qty=500,
                 due_date="2026-12-29",
                 required_skus=["BRG-6205", "MAT-EN8-25"],
@@ -569,7 +601,7 @@ async def seed_demo_data(
             store,
         )
 
-    if not store.customer_feedback:
+    if not any(r.factory_id == fid for r in store.customer_feedback.values()):
         fb_samples = [
             CustomerFeedbackCreate(
                 product_name="Auto Shaft Flange",
@@ -596,8 +628,8 @@ async def seed_demo_data(
     return {
         "seeded": True,
         "label": "DEMO SAMPLE DATA — replace with real factory records for production decisions.",
-        "cost_lines": len(store.cost_lines),
-        "inventory_items": len(store.inventory_items),
-        "jobs": len(store.production_jobs),
-        "feedback": len(store.customer_feedback),
+        "cost_lines": sum(1 for c in store.cost_lines.values() if c.factory_id == fid),
+        "inventory_items": sum(1 for i in store.inventory_items.values() if i.factory_id == fid),
+        "jobs": sum(1 for j in store.production_jobs.values() if j.factory_id == fid),
+        "feedback": sum(1 for r in store.customer_feedback.values() if r.factory_id == fid),
     }

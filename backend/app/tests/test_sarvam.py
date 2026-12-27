@@ -316,14 +316,32 @@ def test_api_endpoints_end_to_end_with_mock_overrides() -> None:
     try:
         client = TestClient(app)
 
+        # Unauthenticated calls to paid AI endpoints must be rejected
+        assert client.post("/api/v1/ai/extract", json={"report_text": "leak"}).status_code == 401
+        assert client.post("/api/v1/ai/smoke-test").status_code == 401
+        assert client.get("/api/v1/ai/usage").status_code == 401
+
+        login_res = client.post(
+            "/api/v1/auth/login",
+            json={"email": "operator@demo.factory", "password": "factorypilot-demo"},
+        )
+        assert login_res.status_code == 200
+        headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+        # Operator forbidden from running diagnostics smoke-test
+        assert client.post("/api/v1/ai/smoke-test", headers=headers).status_code == 403
+
         extract_res = client.post(
-            "/api/v1/ai/extract", json={"report_text": "There is an oil leak near line B"}
+            "/api/v1/ai/extract",
+            headers=headers,
+            json={"report_text": "There is an oil leak near line B"},
         )
         assert extract_res.status_code == 200
         assert extract_res.json()["requires_clarification"] is True
 
         stt_res = client.post(
             "/api/v1/ai/transcribe",
+            headers=headers,
             files={"file": ("clip.wav", b"RIFFdata", "audio/wav")},
             data={"mode": "codemix"},
         )
@@ -331,7 +349,9 @@ def test_api_endpoints_end_to_end_with_mock_overrides() -> None:
         assert stt_res.json()["transcript"] == "Oil leak ho raha hai"
 
         tts_res = client.post(
-            "/api/v1/ai/speak", json={"text": "Okay", "language_code": "en-IN"}
+            "/api/v1/ai/speak",
+            headers=headers,
+            json={"text": "Okay", "language_code": "en-IN"},
         )
         assert tts_res.status_code == 200
         assert tts_res.json()["audio_base64"] == "AA=="

@@ -147,7 +147,7 @@ class SarvamLLMService:
         Uses the conversational variant (0 reasoning tokens vs up to 1,023+ wasted tokens on
         base sarvam-105b), cutting latency ~6x and avoiding empty-content budget exhaustion.
         """
-        model = "sarvam-105b-conversations"
+        model = self._client.settings.sarvam_llm_conversations_model
         lang_name = {
             "en-IN": "English",
             "hi-IN": "Hindi (Devanagari script)",
@@ -198,7 +198,7 @@ class SarvamLLMService:
         language_code: str = "en-IN",
     ) -> tuple[str, str | None, float]:
         """Generate a concise executive recommendation grounded ONLY in submitted numbers."""
-        model = "sarvam-105b-conversations"
+        model = self._client.settings.sarvam_llm_conversations_model
         lang_name = {
             "en-IN": "English",
             "hi-IN": "Hindi (Devanagari script)",

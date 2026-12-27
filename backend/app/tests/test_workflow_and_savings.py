@@ -283,11 +283,13 @@ def test_ai_cache_prevents_duplicate_sarvam_api_calls() -> None:
     )
     try:
         client = TestClient(app)
+        op_hdr = _login(client, "operator@demo.factory")
 
         # Call extract twice with identical text
         for expected_hit in (False, True):
             r = client.post(
                 "/api/v1/ai/extract",
+                headers=op_hdr,
                 json={"report_text": "CNC-04 noise stopped", "known_machines": ["CNC-04"]},
             )
             assert r.status_code == 200
@@ -297,6 +299,7 @@ def test_ai_cache_prevents_duplicate_sarvam_api_calls() -> None:
         for expected_hit in (False, True):
             r = client.post(
                 "/api/v1/ai/speak",
+                headers=op_hdr,
                 json={"text": "Report saved", "language_code": "en-IN"},
             )
             assert r.status_code == 200
@@ -306,6 +309,7 @@ def test_ai_cache_prevents_duplicate_sarvam_api_calls() -> None:
         for expected_hit in (False, True):
             r = client.post(
                 "/api/v1/ai/transcribe",
+                headers=op_hdr,
                 files={"file": ("clip.wav", b"RIFFsameaudio", "audio/wav")},
                 data={"mode": "codemix"},
             )
@@ -314,7 +318,7 @@ def test_ai_cache_prevents_duplicate_sarvam_api_calls() -> None:
 
         assert calls == {"llm": 1, "tts": 1, "stt": 1}
 
-        usage = client.get("/api/v1/ai/usage").json()
+        usage = client.get("/api/v1/ai/usage", headers=op_hdr).json()
         assert usage["total_live_calls"] == 3
         assert usage["total_cache_hits"] == 3
         assert usage["cache_hit_rate_percent"] == 50.0

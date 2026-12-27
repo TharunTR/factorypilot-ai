@@ -33,6 +33,7 @@ class CostLineCreate(BaseModel):
 
 class CostLinePublic(BaseModel):
     id: str
+    factory_id: str = "FAC-01"
     item_name: str
     category: CostCategory
     supplier_name: str
@@ -102,6 +103,7 @@ class InventoryItemUpdate(BaseModel):
 
 class InventoryItemPublic(BaseModel):
     id: str
+    factory_id: str = "FAC-01"
     sku: str
     name: str
     category: InventoryCategory
@@ -131,6 +133,7 @@ class ProductionJobCreate(BaseModel):
 
 class ProductionJobPublic(BaseModel):
     id: str
+    factory_id: str = "FAC-01"
     job_code: str
     product_name: str
     machine_id: str | None = None
@@ -176,6 +179,7 @@ class CustomerFeedbackCreate(BaseModel):
 
 class CustomerFeedbackPublic(BaseModel):
     id: str
+    factory_id: str = "FAC-01"
     product_name: str
     channel: FeedbackChannel
     text: str

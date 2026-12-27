@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     sarvam_base_url: str = "https://api.sarvam.ai"
     sarvam_stt_model: str = "saaras:v4"
     sarvam_llm_model: str = "sarvam-105b"
+    sarvam_llm_conversations_model: str = "sarvam-105b-conversations"
     sarvam_tts_model: str = "bulbul:v4-flash"
     sarvam_vision_model: str = "sarvam-vision-v1"
     sarvam_embedding_model: str = "embeddinggemma-2"

@@ -1,7 +1,11 @@
 import type {
   AIUsageSummary,
   AuditEventPublic,
+  ConnectedImpactReport,
+  CopilotResponse,
+  EarlyWarningReport,
   ExtractionResponse,
+  FactoryMemoryResponse,
   LoginResponse,
   MachinePublic,
   ManualDocumentPublic,
@@ -10,6 +14,7 @@ import type {
   ReadinessStatus,
   SemanticSearchResponse,
   ShiftBriefingResponse,
+  SimulatorResponse,
   SmokeTestResponse,
   SpeakResponse,
   SystemStatus,
@@ -55,8 +60,10 @@ export async function getReadinessStatus(): Promise<ReadinessStatus> {
   return parseResponse<ReadinessStatus>(res);
 }
 
-export async function getAIUsage(): Promise<AIUsageSummary> {
-  const res = await fetch(`${API_BASE_URL}/ai/usage`, { headers: { Accept: "application/json" } });
+export async function getAIUsage(token: string): Promise<AIUsageSummary> {
+  const res = await fetch(`${API_BASE_URL}/ai/usage`, {
+    headers: { Accept: "application/json", ...authHeaders(token) },
+  });
   return parseResponse<AIUsageSummary>(res);
 }
 
@@ -321,6 +328,73 @@ export async function getCommandCenter(token: string) {
   return parseResponse<Record<string, any>>(res);
 }
 
+// ---- Structured Manufacturing Intelligence (5 capabilities) ----
+
+export async function getConnectedImpactReport(
+  token: string,
+  machineCode?: string
+): Promise<ConnectedImpactReport> {
+  const q = machineCode ? `?machine_code=${encodeURIComponent(machineCode)}` : "";
+  const res = await fetch(`${API_BASE_URL}/mfg-intel/impact-report${q}`, {
+    headers: authHeaders(token),
+  });
+  return parseResponse<ConnectedImpactReport>(res);
+}
+
+export async function getEarlyWarnings(
+  token: string,
+  repeatThreshold = 2
+): Promise<EarlyWarningReport> {
+  const res = await fetch(
+    `${API_BASE_URL}/mfg-intel/early-warnings?repeat_threshold=${repeatThreshold}`,
+    { headers: authHeaders(token) }
+  );
+  return parseResponse<EarlyWarningReport>(res);
+}
+
+export async function askFactoryMemory(
+  token: string,
+  question: string,
+  machineId?: string
+): Promise<FactoryMemoryResponse> {
+  const res = await fetch(`${API_BASE_URL}/mfg-intel/memory/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({ question, machine_id: machineId || null, top_k: 6 }),
+  });
+  return parseResponse<FactoryMemoryResponse>(res);
+}
+
+export async function simulateCostConsequences(
+  token: string,
+  body: Record<string, unknown>
+): Promise<SimulatorResponse> {
+  const res = await fetch(`${API_BASE_URL}/mfg-intel/simulate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(body),
+  });
+  return parseResponse<SimulatorResponse>(res);
+}
+
+export async function askFactoryCopilot(
+  token: string,
+  query: string,
+  languageCode: "en-IN" | "hi-IN" | "kn-IN",
+  includeAudio = false
+): Promise<CopilotResponse> {
+  const res = await fetch(`${API_BASE_URL}/mfg-intel/copilot`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({
+      query,
+      language_code: languageCode,
+      include_audio: includeAudio,
+    }),
+  });
+  return parseResponse<CopilotResponse>(res);
+}
+
 export async function getOperationalSummary(token: string): Promise<OperationalSummary> {
   const res = await fetch(`${API_BASE_URL}/analytics/summary`, { headers: authHeaders(token) });
   return parseResponse<OperationalSummary>(res);
@@ -358,27 +432,29 @@ export async function downloadMaintenanceCsv(token: string, machineId?: string):
   URL.revokeObjectURL(url);
 }
 
-export async function runSarvamSmokeTest(): Promise<SmokeTestResponse> {
+export async function runSarvamSmokeTest(token: string): Promise<SmokeTestResponse> {
   const res = await fetch(`${API_BASE_URL}/ai/smoke-test`, {
     method: "POST",
-    headers: { Accept: "application/json" },
+    headers: { Accept: "application/json", ...authHeaders(token) },
   });
   return parseResponse<SmokeTestResponse>(res);
 }
 
 export async function extractBreakdown(
+  token: string,
   reportText: string,
   knownMachines: string[]
 ): Promise<ExtractionResponse> {
   const res = await fetch(`${API_BASE_URL}/ai/extract`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers: { "Content-Type": "application/json", Accept: "application/json", ...authHeaders(token) },
     body: JSON.stringify({ report_text: reportText, known_machines: knownMachines }),
   });
   return parseResponse<ExtractionResponse>(res);
 }
 
 export async function transcribeAudio(
+  token: string,
   file: File,
   mode = "codemix",
   keyterms = "CNC-04, VMC-02, spindle, coolant, PLC",
@@ -393,18 +469,20 @@ export async function transcribeAudio(
   }
   const res = await fetch(`${API_BASE_URL}/ai/transcribe`, {
     method: "POST",
+    headers: authHeaders(token),
     body: form,
   });
   return parseResponse<TranscriptionResponse>(res);
 }
 
 export async function speakConfirmation(
+  token: string,
   text: string,
   languageCode: string
 ): Promise<SpeakResponse> {
   const res = await fetch(`${API_BASE_URL}/ai/speak`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers: { "Content-Type": "application/json", Accept: "application/json", ...authHeaders(token) },
     body: JSON.stringify({
       text,
       language_code: languageCode,

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { MachineQRModal } from "../../components/MachineQRModal";
 import { IntelligencePanel } from "../intelligence/IntelligencePanel";
+import { ManufacturingIntelHub } from "../manufacturing-intel/ManufacturingIntelHub";
 import { CommandCenterView } from "./CommandCenterView";
 import { ExecutiveSuite } from "./ExecutiveSuite";
+import type { UiLang } from "../../utils/i18n";
 import {
   createMachine,
   downloadMaintenanceCsv,
@@ -18,6 +20,7 @@ import { SarvamTestPanel } from "../operator/SarvamTestPanel";
 
 interface AdminViewProps {
   token: string;
+  lang: UiLang;
   machines: MachinePublic[];
   summary: OperationalSummary | null;
   sarvamConfigured: boolean | null;
@@ -26,13 +29,14 @@ interface AdminViewProps {
 
 export function AdminView({
   token,
+  lang,
   machines,
   summary: _summary,
   sarvamConfigured,
   onRefresh,
 }: AdminViewProps) {
   const [subTab, setSubTab] = useState<
-    "command" | "executive" | "machines" | "intelligence" | "audit" | "diagnostics"
+    "command" | "mfg_intel" | "executive" | "machines" | "intelligence" | "audit" | "diagnostics"
   >("command");
   const [rateDrafts, setRateDrafts] = useState<Record<string, string>>({});
   const [audits, setAudits] = useState<AuditEventPublic[]>([]);
@@ -97,6 +101,7 @@ export function AdminView({
       <div className="flex flex-wrap gap-2">
         {[
           { id: "command", label: "Command Center" },
+          { id: "mfg_intel", label: "Intelligence Hub (5 Tools)" },
           { id: "executive", label: "Margin, Inventory & Trends" },
           { id: "machines", label: `Machines & Rates (${machines.length})` },
           { id: "intelligence", label: "Manuals & AI Tools" },
@@ -131,6 +136,10 @@ export function AdminView({
 
       {subTab === "command" && (
         <CommandCenterView token={token} onNavigateTab={(t) => setSubTab(t)} />
+      )}
+
+      {subTab === "mfg_intel" && (
+        <ManufacturingIntelHub token={token} machines={machines} lang={lang} />
       )}
 
       {subTab === "machines" && (
@@ -269,7 +278,7 @@ export function AdminView({
       {subTab === "intelligence" && (
         <IntelligencePanel token={token} machines={machines} canUploadManuals />
       )}
-      {subTab === "diagnostics" && <SarvamTestPanel configured={sarvamConfigured} />}
+      {subTab === "diagnostics" && <SarvamTestPanel token={token} configured={sarvamConfigured} />}
       {qrMachine && (
         <MachineQRModal machine={qrMachine} onClose={() => setQrMachine(null)} />
       )}

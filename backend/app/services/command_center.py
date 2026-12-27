@@ -8,13 +8,19 @@ from app.workflows.state_machine import OPEN_WORK_ORDER_STATUSES
 
 
 def _find_cost_pressure_for_part(
-    store: InMemoryFactoryStore, part_name: str, sku: str, supplier_name: str
+    store: InMemoryFactoryStore,
+    factory_id: str,
+    part_name: str,
+    sku: str,
+    supplier_name: str,
 ) -> dict[str, Any] | None:
-    """Match an inventory SKU or supplier to tracked inflation cost lines."""
+    """Match an inventory SKU or supplier to factory-scoped inflation cost lines."""
     p_low = part_name.lower()
     s_low = sku.lower()
     sup_low = supplier_name.lower()
     for line in store.cost_lines.values():
+        if line.factory_id != factory_id:
+            continue
         l_name = line.item_name.lower()
         l_sup = line.supplier_name.lower()
         if (
@@ -34,17 +40,22 @@ def _find_cost_pressure_for_part(
 
 
 def build_command_center(store: InMemoryFactoryStore, factory_id: str) -> dict[str, Any]:
-    """Build verified end-to-end operational chains from live store records."""
+    """Build verified end-to-end operational chains from factory-scoped live store records."""
     wos = [wo for wo in store.work_orders.values() if wo.factory_id == factory_id]
     wos.sort(key=lambda w: w.created_at, reverse=True)
-    items_by_sku = {i.sku.upper(): i for i in store.inventory_items.values()}
-    jobs = list(store.production_jobs.values())
-    reviews = list(store.customer_feedback.values())
+    factory_inventory = [i for i in store.inventory_items.values() if i.factory_id == factory_id]
+    items_by_sku = {i.sku.upper(): i for i in factory_inventory}
+    jobs = [j for j in store.production_jobs.values() if j.factory_id == factory_id]
+    reviews = [r for r in store.customer_feedback.values() if r.factory_id == factory_id]
+    cost_lines = [c for c in store.cost_lines.values() if c.factory_id == factory_id]
 
     chains: list[dict[str, Any]] = []
+    counted_po_skus: set[str] = set()
     total_po_exposure = 0.0
     total_downtime_cost = 0.0
     any_downtime_rated = False
+    distinct_at_risk_jobs: set[str] = set()
+    open_wo_has_linked_shortage = False
 
     for wo in wos:
         machine = store.machines.get(wo.machine_id) if wo.machine_id else None
@@ -66,9 +77,11 @@ def build_command_center(store: InMemoryFactoryStore, factory_id: str) -> dict[s
 
         spare_parts: list[dict[str, Any]] = []
         wo_po_cost = 0.0
+        wo_has_shortage = False
         inflation_alerts: list[dict[str, Any]] = []
         for sku in part_skus:
-            inv = items_by_sku.get(sku.upper())
+            sku_key = sku.upper()
+            inv = items_by_sku.get(sku_key)
             if inv is None:
                 spare_parts.append(
                     {"sku": sku, "status": "UNTRACKED", "on_hand_qty": None, "po_cost_inr": 0.0}
@@ -87,23 +100,29 @@ def build_command_center(store: InMemoryFactoryStore, factory_id: str) -> dict[s
                 }
             )
             wo_po_cost += inv.estimated_po_cost_inr
+            if sku_key not in counted_po_skus:
+                counted_po_skus.add(sku_key)
+                total_po_exposure += inv.estimated_po_cost_inr
             if inv.stock_health in (StockHealth.CRITICAL_SHORTAGE, StockHealth.REORDER_SOON):
+                wo_has_shortage = True
                 pressure = _find_cost_pressure_for_part(
-                    store, inv.name, inv.sku, inv.supplier_name
+                    store, factory_id, inv.name, inv.sku, inv.supplier_name
                 )
                 if pressure and pressure["inflation_percent"] > 0:
                     inflation_alerts.append(pressure)
 
-        total_po_exposure += wo_po_cost
+        is_open = wo.status in OPEN_WORK_ORDER_STATUSES
+        if is_open and wo_has_shortage:
+            open_wo_has_linked_shortage = True
 
         impacted_jobs = []
         for j in linked_jobs:
-            is_open = wo.status in OPEN_WORK_ORDER_STATUSES
             if is_open or any(
                 sp.get("stock_health") in ("CRITICAL_SHORTAGE", "REORDER_SOON")
                 for sp in spare_parts
                 if sp["sku"] in j.required_skus
             ):
+                distinct_at_risk_jobs.add(j.job_code)
                 impacted_jobs.append(
                     {
                         "job_code": j.job_code,
@@ -195,14 +214,22 @@ def build_command_center(store: InMemoryFactoryStore, factory_id: str) -> dict[s
     open_wos = sum(1 for wo in wos if wo.status in OPEN_WORK_ORDER_STATUSES)
     short_skus = sum(
         1
-        for i in store.inventory_items.values()
+        for i in factory_inventory
         if i.stock_health in (StockHealth.CRITICAL_SHORTAGE, StockHealth.REORDER_SOON)
     )
-    high_inf = sum(1 for c in store.cost_lines.values() if c.severity in ("HIGH", "MODERATE"))
+    high_inf = sum(1 for c in cost_lines if c.severity in ("HIGH", "MODERATE"))
     neg_reviews = sum(1 for r in reviews if r.sentiment and r.sentiment.choice == "negative")
-    at_risk_count = sum(1 for c in chains if c["production_impact"])
+    # Also include jobs at risk strictly due to short SKUs (even without a breakdown chain yet).
+    for j in jobs:
+        if any(
+            (inv := items_by_sku.get(sku.upper())) is not None
+            and inv.stock_health in (StockHealth.CRITICAL_SHORTAGE, StockHealth.REORDER_SOON)
+            for sku in j.required_skus
+        ):
+            distinct_at_risk_jobs.add(j.job_code)
+    at_risk_count = len(distinct_at_risk_jobs)
 
-    if short_skus > 0 and open_wos > 0:
+    if open_wo_has_linked_shortage:
         overall_risk = "CRITICAL"
     elif open_wos > 0 or short_skus > 0 or high_inf > 0 or neg_reviews > 0:
         overall_risk = "ELEVATED"
@@ -215,12 +242,12 @@ def build_command_center(store: InMemoryFactoryStore, factory_id: str) -> dict[s
         "domains": {
             "maintenance": {"total_work_orders": len(wos), "open_work_orders": open_wos},
             "inventory": {
-                "total_skus": len(store.inventory_items),
+                "total_skus": len(factory_inventory),
                 "shortage_or_reorder_skus": short_skus,
                 "estimated_po_exposure_inr": round(total_po_exposure, 2),
             },
             "cost_intelligence": {
-                "tracked_cost_lines": len(store.cost_lines),
+                "tracked_cost_lines": len(cost_lines),
                 "high_or_moderate_inflation_items": high_inf,
                 "estimated_downtime_cost_inr": (
                     round(total_downtime_cost, 2) if any_downtime_rated else None

@@ -309,7 +309,8 @@ export function ExecutiveSuite({ token }: ExecutiveSuiteProps) {
                   {item.category} · {item.supplier_name}
                   <div className="text-slate-500">
                     ₹{item.baseline_unit_cost_inr} → ₹{item.current_unit_cost_inr} ×{" "}
-                    {item.monthly_volume}/mo · Suggested sell price (25% margin):{" "}
+                    {item.monthly_volume}/mo · Suggested sell price ({item.target_margin_percent}%
+                    margin):{" "}
                     <strong>₹{item.suggested_selling_price_inr ?? "—"}</strong>
                     {item.pass_through_increase_inr !== null
                       ? ` (+₹${item.pass_through_increase_inr}/unit pass-through)`

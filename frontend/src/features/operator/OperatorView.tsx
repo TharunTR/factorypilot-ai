@@ -73,6 +73,9 @@ export function OperatorView({
   const [clarifyAnswers, setClarifyAnswers] = useState<Record<number, string>>({});
   const [spoken, setSpoken] = useState<{ text: string; audio: string | null } | null>(null);
   const [sttInfo, setSttInfo] = useState<string | null>(null);
+  const [draftIdempotencyKey, setDraftIdempotencyKey] = useState<string>(
+    () => `op-${user.id}-${crypto.randomUUID()}`
+  );
 
   const selectedMachine = machines.find((m) => m.id === selectedMachineId);
 
@@ -95,10 +98,11 @@ export function OperatorView({
       const terms = selectedMachine
         ? [selectedMachine.machine_code, ...selectedMachine.keyterms].join(", ")
         : machines.flatMap((m) => [m.machine_code, ...m.keyterms]).slice(0, 45).join(", ");
-      const res = await transcribeAudio(file, "codemix", terms);
+      const res = await transcribeAudio(token, file, "codemix", terms);
       setInputMode("VOICE");
       setRawTranscript(res.transcript);
       setReportText(res.transcript);
+      setDraftIdempotencyKey(`op-${user.id}-${crypto.randomUUID()}`);
       setSttInfo(
         `${res.model} · ${res.language_code ?? "auto"} · ${res.latency_ms}ms${res.cache_hit ? " (cached)" : ""}`
       );
@@ -120,9 +124,8 @@ export function OperatorView({
     setBanner(null);
     setBusyStage("extract");
     try {
-      const key = `op-${user.id}-${selectedMachineId || "any"}-${reportText.trim().slice(0, 24)}-${Math.floor(Date.now() / 1000)}`;
       const res = await createWorkOrder(token, {
-        idempotency_key: key,
+        idempotency_key: draftIdempotencyKey,
         machine_id: selectedMachineId || null,
         original_report_text: reportText.trim(),
         original_language: lang,
@@ -136,6 +139,7 @@ export function OperatorView({
       setRawTranscript(null);
       setSttInfo(null);
       setInputMode("TEXT");
+      setDraftIdempotencyKey(`op-${user.id}-${crypto.randomUUID()}`);
       setBanner(
         res.open_issue_warning
           ? `Draft ${res.work_order.id} created. ${res.open_issue_warning}`
@@ -220,7 +224,7 @@ export function OperatorView({
           : lang === "kn-IN"
             ? `ವರ್ಕ್ ಆರ್ಡರ್ ${submitted.id} ${submitted.machine_code ?? "ಯಂತ್ರ"} ಮೇಲ್ವಿಚಾರಕರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.`
             : `Work order ${submitted.id} for ${submitted.machine_code ?? "your machine"} has been sent to the supervisor.`;
-      const tts = await speakConfirmation(msg, lang);
+      const tts = await speakConfirmation(token, msg, lang);
       setSpoken({ text: tts.text, audio: tts.audio_base64 });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Submit failed");
@@ -279,7 +283,10 @@ export function OperatorView({
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setSelectedMachineId(m.id)}
+                  onClick={() => {
+                    setSelectedMachineId(m.id);
+                    setDraftIdempotencyKey(`op-${user.id}-${crypto.randomUUID()}`);
+                  }}
                   className={`rounded-xl border p-3 text-left transition ${
                     selected
                       ? "border-slate-900 bg-slate-900 text-white"
@@ -342,7 +349,10 @@ export function OperatorView({
             <textarea
               rows={3}
               value={reportText}
-              onChange={(e) => setReportText(e.target.value)}
+              onChange={(e) => {
+                setReportText(e.target.value);
+                setDraftIdempotencyKey(`op-${user.id}-${crypto.randomUUID()}`);
+              }}
               placeholder={t(lang, "reportPlaceholder")}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-slate-900 focus:outline-none"
             />

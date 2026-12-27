@@ -227,6 +227,8 @@ export function App() {
         ) : user.role === "SUPERVISOR" ? (
           <SupervisorView
             token={token}
+            lang={lang}
+            machines={machines}
             technicians={technicians}
             workOrders={workOrders}
             summary={summary}
@@ -237,6 +239,7 @@ export function App() {
         ) : (
           <AdminView
             token={token}
+            lang={lang}
             machines={machines}
             summary={summary}
             sarvamConfigured={status ? status.sarvam_configured : null}
