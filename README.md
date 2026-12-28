@@ -2,6 +2,9 @@
 
 **Connected Manufacturing Intelligence Platform** for Indian manufacturing SMEs — powered by **Sarvam AI**.
 
+**Live Demo (Vercel Services — Vite + FastAPI):** https://factorypilot-ai-nu.vercel.app  
+*(Also runnable locally or via Docker Compose — see [How to Run](#how-to-run-step-by-step) below. Note: current cloud demo uses `STORAGE_MODE=in_memory`.)*
+
 > **Core Chain:** `Machine problem → maintenance workflow → spare-part availability → procurement impact → production delay → financial impact → management action`  
 > Plus customer demand and quality feedback connected directly back to production and maintenance decisions.
 

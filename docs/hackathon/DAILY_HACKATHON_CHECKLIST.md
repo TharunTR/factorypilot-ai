@@ -33,7 +33,7 @@
 - **Community contribution evidence:** None submitted
 
 ## Day 4 — 2026-12-28
-- **Git commit:** Pending Day 4 commit
+- **Git commit:** `2d735b3`, `5a36668` (plus live-URL doc update)
 - **Features implemented:**
   - Live `sarvam-vision-v1` PDF evaluation + 10-case multilingual/safety AI eval (`scripts/eval_ai_and_vision.py`)
   - Fixed singular `"result"` payload key bug in `backend/app/api/intelligence.py`
@@ -41,7 +41,7 @@
   - Updated `AI_EVALUATION.md`, `TESTING.md`, `DEVELOPMENT_STATUS.md`, `README.md`, and created `DEMO_AND_SOCIAL_PACK.md`
 - **Sarvam APIs used in code:** **7/7 products live-verified** (`sarvam-vision-v1` verified live on `job_id=01a2bd76-e3f7-72a0-9057-f49e6d0195f5`, `1114.01ms` submit / `4.6s` total)
 - **Tests executed:** `scripts/eval_ai_and_vision.py` (Vision PASS, 105B 7/7, Prism 3/3), `docker compose config --quiet` passed; final `ruff`, `pytest`, and frontend build run next
-- **Demo evidence:** Pending owner Render + Vercel deployment and walkthrough recording
-- **Remaining work:** Owner deploys Render + Vercel, confirms track in dashboard, records 3-min demo video, posts Day 4 update, submits before **2026-12-30 00:00 IST**
+- **Demo evidence:** Live public **Vercel Services** deployment **READY** at https://factorypilot-ai-nu.vercel.app (`HTTP 200`, 0 console errors, 0 failed 4xx/5xx requests, screenshot verified `final_step_12.png`); add `SARVAM_API_KEY` + `SECRET_KEY` in Vercel Dashboard to flip `Manual Mode` → `Sarvam Live`
+- **Remaining work:** Owner adds `SARVAM_API_KEY` + `SECRET_KEY` in Vercel Dashboard and redeploys, confirms track in dashboard, records 3-min demo video, posts Day 4 update, submits before **2026-12-30 00:00 IST**
 - **Social post evidence:** Drafts prepared in `docs/hackathon/DEMO_AND_SOCIAL_PACK.md` (owner approval required)
 - **Community contribution evidence:** None submitted

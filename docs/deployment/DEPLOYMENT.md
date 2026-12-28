@@ -1,5 +1,16 @@
 # Deployment Guide — FactoryPilot AI
 
+## Live Production Deployment — Vercel Services (Active)
+
+Both the **Vite frontend** and **FastAPI backend** are deployed together on one domain via **Vercel Services** *(Beta on all plans)* using root [vercel.json](../../vercel.json) and `[tool.vercel]` in `backend/pyproject.toml`:
+
+- **Live URL:** https://factorypilot-ai-nu.vercel.app
+- **Health / Readiness:** `GET /health`, `GET /ready`, `GET /api/v1/status`
+- **Required secrets in Vercel Dashboard** (`Settings → Environment Variables`): `SARVAM_API_KEY`, `SECRET_KEY` *(add both and redeploy to switch from `Manual Mode` to `Sarvam Live`)*
+- **Storage caveat:** Current cloud deployment uses `STORAGE_MODE=in_memory` (ephemeral across serverless cold starts/instances). Add PostgreSQL (e.g., Neon from Vercel Marketplace) for durable multi-instance persistence.
+
+---
+
 ## Option A — Fast Free Public Demo (Render + Vercel)
 
 *Recommended for the Sarvam Year-End Hackathon demo (zero paid cloud required).*
