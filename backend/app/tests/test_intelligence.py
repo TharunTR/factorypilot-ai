@@ -272,3 +272,19 @@ def test_semantic_search_falls_back_to_keyword_when_embeddings_fail() -> None:
         assert res.json()["hits"][0]["score"] == 1.0
     finally:
         app.dependency_overrides.clear()
+
+
+def test_vision_extract_handles_singular_result_key() -> None:
+    from app.api.intelligence import _extract_result_text_and_data
+
+    text, data, annotations = _extract_result_text_and_data(
+        {
+            "job_id": "job-1",
+            "status": "completed",
+            "result": {"document_title": "CNC-04 Card", "machine_identifier": "CNC-04"},
+            "annotations": {"pages": 1},
+        }
+    )
+    assert data == {"document_title": "CNC-04 Card", "machine_identifier": "CNC-04"}
+    assert text is not None and "CNC-04 Card" in text
+    assert annotations == {"pages": 1}

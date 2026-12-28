@@ -99,7 +99,12 @@ def _extract_result_text_and_data(
         val = results.get(key)
         if isinstance(val, str) and val.strip():
             return val.strip(), None, annotations
-    extracted = results.get("extracted_data") or results.get("data") or results.get("results")
+    extracted = (
+        results.get("extracted_data")
+        or results.get("result")
+        or results.get("data")
+        or results.get("results")
+    )
     if isinstance(extracted, dict):
         return json.dumps(extracted, ensure_ascii=False, indent=2), extracted, annotations
     if isinstance(extracted, list):

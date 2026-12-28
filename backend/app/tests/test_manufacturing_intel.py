@@ -6,12 +6,13 @@ import httpx
 from fastapi.testclient import TestClient
 
 from app.api.ai import get_llm_service, get_tts_service
-from app.api.intelligence import get_embedding_service
+from app.api.intelligence import get_embedding_service, get_translate_service
 from app.core.config import Settings
 from app.core.security import hash_password
 from app.integrations.sarvam import (
     BulbulTTSService,
     EmbeddingGemmaService,
+    MayuraTranslateService,
     SarvamHTTPClient,
     SarvamLLMService,
 )
@@ -317,5 +318,139 @@ def test_multilingual_copilot_routing_rbac_tts_and_isolation() -> None:
         )
         assert f2_res.status_code == 200
         assert f2_res.json()["data"]["shortage_count"] == 0
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_action_dispatch_pack_rbac_translation_audio_and_isolation() -> None:
+    store = InMemoryFactoryStore(demo_password="factorypilot-demo")
+    f2_admin = UserRecord(
+        id="usr-admin-f2",
+        factory_id="FAC-02",
+        email="admin2@other.factory",
+        full_name="Factory 2 Admin",
+        password_hash=hash_password("factorypilot-demo"),
+        role=UserRole.FACTORY_ADMIN,
+        preferred_language="en-IN",
+    )
+    store.users[f2_admin.id] = f2_admin
+    store.users_by_email[f2_admin.email] = f2_admin.id
+
+    def tr_handler(_r: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "request_id": "tr-ap-1",
+                "translated_text": "HI-DRAFT: BRG-6205 के लिए तुरंत कोटेशन भेजें।",
+                "source_language_code": "en-IN",
+            },
+        )
+
+    app.dependency_overrides[get_store] = lambda: store
+    app.dependency_overrides[get_translate_service] = lambda: MayuraTranslateService(
+        SarvamHTTPClient(
+            settings=Settings(sarvam_api_key="fake", sarvam_max_retries=0),
+            transport=httpx.MockTransport(tr_handler),
+        )
+    )
+    app.dependency_overrides[get_tts_service] = lambda: BulbulTTSService(
+        SarvamHTTPClient(
+            settings=Settings(sarvam_api_key="fake", sarvam_max_retries=0),
+            transport=httpx.MockTransport(
+                lambda _r: httpx.Response(200, json={"request_id": "tts-ap-1", "audios": ["BB=="]})
+            ),
+        )
+    )
+    try:
+        client = TestClient(app)
+        op = _login(client, "operator@demo.factory")
+        admin = _login(client, "admin@demo.factory")
+        admin2 = _login(client, "admin2@other.factory")
+
+        # Operator forbidden from generating vendor/customer dispatch pack
+        assert (
+            client.post(
+                "/api/v1/mfg-intel/action-pack",
+                headers=op,
+                json={"language_code": "en-IN"},
+            ).status_code
+            == 403
+        )
+
+        # Seed short SKU + production job + open WO in FAC-01
+        client.post(
+            "/api/v1/ops/inventory/items",
+            headers=admin,
+            json={
+                "sku": "BRG-6205",
+                "name": "Spindle Bearing 6205",
+                "category": "SPARE_PART",
+                "supplier_name": "Apex Bearings",
+                "on_hand_qty": 1,
+                "reorder_point": 5,
+                "unit_cost_inr": 850,
+                "avg_daily_usage": 0.5,
+                "lead_time_days": 10,
+            },
+        )
+        client.post(
+            "/api/v1/ops/jobs",
+            headers=admin,
+            json={
+                "job_code": "PO-901",
+                "product_name": "Shaft Flange",
+                "machine_id": "mch-cnc-04",
+                "target_qty": 250,
+                "due_date": "2026-12-30",
+                "required_skus": ["BRG-6205"],
+            },
+        )
+        client.post(
+            "/api/v1/work-orders",
+            headers=op,
+            json={
+                "idempotency_key": "ap-wo-1",
+                "machine_id": "mch-cnc-04",
+                "original_report_text": "Spindle bearing grinding noise",
+                "reported_symptoms": ["grinding"],
+                "reported_operating_status": "STOPPED",
+                "run_ai_extraction": False,
+            },
+        )
+
+        # English pack cites live SKU, job code, and open work order
+        en_res = client.post(
+            "/api/v1/mfg-intel/action-pack",
+            headers=admin,
+            json={"language_code": "en-IN", "include_audio": False},
+        )
+        assert en_res.status_code == 200
+        en_body = en_res.json()
+        by_kind = {m["kind"]: m for m in en_body["messages"]}
+        assert "BRG-6205" in by_kind["vendor_rfq"]["body_text"]
+        assert "PO-901" in by_kind["customer_delay_notice"]["body_text"]
+        assert "CNC-04" in by_kind["shift_handover"]["body_text"]
+        assert "never auto-sends" in en_body["safety_notice"]
+
+        # Hindi pack uses Mayura translation + Bulbul audio
+        hi_res = client.post(
+            "/api/v1/mfg-intel/action-pack",
+            headers=admin,
+            json={"language_code": "hi-IN", "include_audio": True},
+        )
+        assert hi_res.status_code == 200
+        hi_body = hi_res.json()
+        assert hi_body["audio_base64"] == "BB=="
+        assert all("HI-DRAFT" in m["body_text"] for m in hi_body["messages"])
+
+        # FAC-02 cannot see FAC-01 SKUs or jobs in its Action Pack
+        f2_res = client.post(
+            "/api/v1/mfg-intel/action-pack",
+            headers=admin2,
+            json={"language_code": "en-IN"},
+        )
+        f2_by_kind = {m["kind"]: m for m in f2_res.json()["messages"]}
+        assert f2_by_kind["vendor_rfq"]["source_refs"] == []
+        assert f2_by_kind["customer_delay_notice"]["source_refs"] == []
     finally:
         app.dependency_overrides.clear()

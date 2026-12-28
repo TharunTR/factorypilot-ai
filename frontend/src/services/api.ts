@@ -1,4 +1,5 @@
 import type {
+  ActionPackResponse,
   AIUsageSummary,
   AuditEventPublic,
   ConnectedImpactReport,
@@ -393,6 +394,25 @@ export async function askFactoryCopilot(
     }),
   });
   return parseResponse<CopilotResponse>(res);
+}
+
+export async function generateActionPack(
+  token: string,
+  languageCode: "en-IN" | "hi-IN" | "kn-IN",
+  machineCode?: string,
+  includeAudio = false
+): Promise<ActionPackResponse> {
+  const res = await fetch(`${API_BASE_URL}/mfg-intel/action-pack`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({
+      language_code: languageCode,
+      machine_code: machineCode || null,
+      include_audio: includeAudio,
+      use_translation: true,
+    }),
+  });
+  return parseResponse<ActionPackResponse>(res);
 }
 
 export async function getOperationalSummary(token: string): Promise<OperationalSummary> {

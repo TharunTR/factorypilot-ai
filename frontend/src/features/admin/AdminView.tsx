@@ -101,7 +101,7 @@ export function AdminView({
       <div className="flex flex-wrap gap-2">
         {[
           { id: "command", label: "Command Center" },
-          { id: "mfg_intel", label: "Intelligence Hub (5 Tools)" },
+          { id: "mfg_intel", label: "Intelligence Hub (6 Tools)" },
           { id: "executive", label: "Margin, Inventory & Trends" },
           { id: "machines", label: `Machines & Rates (${machines.length})` },
           { id: "intelligence", label: "Manuals & AI Tools" },

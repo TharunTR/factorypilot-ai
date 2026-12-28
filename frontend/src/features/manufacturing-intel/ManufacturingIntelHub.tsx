@@ -3,12 +3,14 @@ import { VoiceRecorder } from "../../components/VoiceRecorder";
 import {
   askFactoryCopilot,
   askFactoryMemory,
+  generateActionPack,
   getConnectedImpactReport,
   getEarlyWarnings,
   simulateCostConsequences,
   transcribeAudio,
 } from "../../services/api";
 import type {
+  ActionPackResponse,
   ConnectedImpactReport,
   CopilotResponse,
   EarlyWarningReport,
@@ -47,9 +49,9 @@ const QUICK_COPILOT_QUESTIONS = [
 ];
 
 export function ManufacturingIntelHub({ token, machines, lang }: ManufacturingIntelHubProps) {
-  const [tab, setTab] = useState<"impact" | "warnings" | "memory" | "simulator" | "copilot">(
-    "impact"
-  );
+  const [tab, setTab] = useState<
+    "impact" | "warnings" | "memory" | "simulator" | "copilot" | "action_pack"
+  >("impact");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -89,6 +91,13 @@ export function ManufacturingIntelHub({ token, machines, lang }: ManufacturingIn
   const [copLang, setCopLang] = useState<UiLang>(lang);
   const [copAudio, setCopAudio] = useState(true);
   const [copilot, setCopilot] = useState<CopilotResponse | null>(null);
+
+  // 6. Action Dispatch Pack
+  const [apLang, setApLang] = useState<UiLang>(lang);
+  const [apMachine, setApMachine] = useState("");
+  const [apAudio, setApAudio] = useState(true);
+  const [actionPack, setActionPack] = useState<ActionPackResponse | null>(null);
+  const [copiedKind, setCopiedKind] = useState<string | null>(null);
 
   const loadImpact = useCallback(async () => {
     try {
@@ -196,13 +205,35 @@ export function ManufacturingIntelHub({ token, machines, lang }: ManufacturingIn
     }
   }
 
+  async function handleBuildActionPack() {
+    setBusy(true);
+    setError(null);
+    try {
+      setActionPack(await generateActionPack(token, apLang, apMachine || undefined, apAudio));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to generate Action Dispatch Pack");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCopyMessage(kind: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKind(kind);
+      window.setTimeout(() => setCopiedKind(null), 1800);
+    } catch {
+      setError("Copy failed — select and copy text manually.");
+    }
+  }
+
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-900 p-4 text-white">
         <div>
           <h2 className="text-base font-bold">Manufacturing Intelligence Suite</h2>
           <p className="text-xs text-slate-300">
-            6-Dept Impact · Early Warnings · Factory Memory · Cost Simulator · Multilingual Copilot
+            6-Dept Impact · Early Warnings · Factory Memory · Cost Simulator · Copilot · Action Pack
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -212,6 +243,7 @@ export function ManufacturingIntelHub({ token, machines, lang }: ManufacturingIn
             { id: "memory", label: "3. Factory Memory" },
             { id: "simulator", label: "4. Cost Simulator" },
             { id: "copilot", label: "5. Factory Copilot" },
+            { id: "action_pack", label: "6. Action Pack" },
           ].map((item) => (
             <button
               key={item.id}
@@ -768,6 +800,119 @@ export function ManufacturingIntelHub({ token, machines, lang }: ManufacturingIn
                 </div>
               )}
               <p className="text-[10px] text-slate-400">{copilot.safety_notice}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 6. ACTION DISPATCH PACK */}
+      {tab === "action_pack" && (
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">
+                Action Dispatch Pack (WhatsApp / Email / Shift Handover)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Generates 3 copy-ready drafts in EN/HI/KN via Mayura v1 + optional Bulbul shift
+                handover voice note. Nothing is ever auto-sent.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <select
+                value={apMachine}
+                onChange={(e) => setApMachine(e.target.value)}
+                className="rounded border border-slate-300 px-2 py-1"
+              >
+                <option value="">All machines</option>
+                {machines.map((m) => (
+                  <option key={m.id} value={m.machine_code}>
+                    {m.machine_code}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={apLang}
+                onChange={(e) => setApLang(e.target.value as UiLang)}
+                className="rounded border border-slate-300 px-2 py-1"
+              >
+                <option value="en-IN">English</option>
+                <option value="hi-IN">हिन्दी (Hindi)</option>
+                <option value="kn-IN">ಕನ್ನಡ (Kannada)</option>
+              </select>
+              <label className="flex items-center gap-1 text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={apAudio}
+                  onChange={(e) => setApAudio(e.target.checked)}
+                />
+                Handover Audio
+              </label>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleBuildActionPack}
+                className="rounded-lg bg-slate-900 px-3.5 py-1.5 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                {busy ? "Generating..." : "Generate Action Pack"}
+              </button>
+            </div>
+          </div>
+
+          {actionPack && (
+            <div className="space-y-3">
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                {actionPack.safety_notice}
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-3">
+                {actionPack.messages.map((msg) => (
+                  <div
+                    key={msg.kind}
+                    className="flex flex-col justify-between space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-slate-900">{msg.title}</strong>
+                        <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                          {msg.translated_by}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">{msg.channel_hint}</p>
+                      <pre className="whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-2.5 font-sans text-xs text-slate-800">
+                        {msg.body_text}
+                      </pre>
+                    </div>
+                    <div className="space-y-1.5">
+                      {msg.source_refs.length > 0 && (
+                        <div className="text-[10px] text-slate-500">
+                          Sources: {msg.source_refs.join(", ")}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleCopyMessage(msg.kind, msg.body_text)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-800 hover:bg-slate-100"
+                      >
+                        {copiedKind === msg.kind ? "Copied!" : "Copy Draft"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {actionPack.audio_base64 && (
+                <div className="rounded-xl bg-slate-900 p-3 text-xs text-white">
+                  <div className="mb-1 font-semibold text-emerald-400">
+                    Spoken Shift Handover Note ({actionPack.language_code} · Bulbul v4-flash)
+                  </div>
+                  <audio
+                    controls
+                    src={`data:audio/${actionPack.audio_codec};base64,${actionPack.audio_base64}`}
+                    className="w-full"
+                  />
+                </div>
+              )}
             </div>
           )}
         </div>

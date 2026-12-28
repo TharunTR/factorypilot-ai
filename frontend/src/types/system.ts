@@ -415,3 +415,25 @@ export interface CopilotResponse {
   tts_latency_ms: number;
   safety_notice: string;
 }
+
+export interface DispatchMessage {
+  kind: "vendor_rfq" | "customer_delay_notice" | "shift_handover";
+  title: string;
+  channel_hint: string;
+  language_code: string;
+  body_text: string;
+  translated_by: string;
+  source_refs: string[];
+  requires_human_approval: boolean;
+}
+
+export interface ActionPackResponse {
+  factory_id: string;
+  machine_filter: string | null;
+  language_code: string;
+  messages: DispatchMessage[];
+  audio_base64: string | null;
+  audio_codec: string;
+  tts_fallback_used: boolean;
+  safety_notice: string;
+}

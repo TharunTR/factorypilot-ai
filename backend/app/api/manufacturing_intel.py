@@ -6,17 +6,20 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.ai import get_llm_service, get_tts_service
 from app.api.deps import get_current_user, require_roles
-from app.api.intelligence import get_embedding_service
+from app.api.intelligence import get_embedding_service, get_translate_service
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import limit_ai_requests
 from app.integrations.sarvam import (
     BulbulTTSService,
     EmbeddingGemmaService,
+    MayuraTranslateService,
     SarvamLLMService,
 )
 from app.repositories.in_memory import InMemoryFactoryStore, UserRecord, get_store
 from app.schemas.domain import UserRole
 from app.schemas.manufacturing_intel import (
+    ActionPackRequest,
+    ActionPackResponse,
     ConnectedImpactReport,
     CopilotQueryRequest,
     CopilotResponse,
@@ -26,6 +29,7 @@ from app.schemas.manufacturing_intel import (
     SimulatorRequest,
     SimulatorResponse,
 )
+from app.services.action_pack import build_action_pack
 from app.services.copilot import run_factory_copilot
 from app.services.cost_simulator import simulate_cost_consequences
 from app.services.early_warnings import build_early_warnings
@@ -118,3 +122,42 @@ async def query_factory_copilot(
         embedder=embedder,
         settings=settings,
     )
+
+
+@router.post(
+    "/action-pack",
+    response_model=ActionPackResponse,
+    dependencies=[Depends(limit_ai_requests)],
+)
+async def generate_action_pack(
+    payload: ActionPackRequest,
+    user: Annotated[
+        UserRecord, Depends(require_roles(UserRole.SUPERVISOR, UserRole.FACTORY_ADMIN))
+    ],
+    store: Annotated[InMemoryFactoryStore, Depends(get_store)],
+    translator: Annotated[MayuraTranslateService, Depends(get_translate_service)],
+    tts: Annotated[BulbulTTSService, Depends(get_tts_service)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ActionPackResponse:
+    """Generate human-reviewed RFQ, customer notice, and shift-handover message drafts."""
+    result = await build_action_pack(
+        store=store,
+        factory_id=user.factory_id,
+        payload=payload,
+        translator=translator,
+        tts=tts,
+        settings=settings,
+    )
+    store.add_audit_event(
+        factory_id=user.factory_id,
+        actor=user,
+        event_type="ACTION_PACK_GENERATED",
+        entity_type="factory",
+        entity_id=user.factory_id,
+        payload={
+            "language_code": payload.language_code,
+            "machine_code": payload.machine_code,
+            "include_audio": payload.include_audio,
+        },
+    )
+    return result

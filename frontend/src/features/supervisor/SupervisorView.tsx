@@ -110,7 +110,7 @@ export function SupervisorView({
           { id: "queue", label: `Approval & Dispatch (${pendingApproval.length + approvedReady.length})` },
           { id: "verify", label: `Verify Completion (${pendingVerify.length})` },
           { id: "all", label: `All History (${workOrders.length})` },
-          { id: "intel", label: "Intelligence Hub (5 Tools)" },
+          { id: "intel", label: "Intelligence Hub (6 Tools)" },
         ].map((item) => (
           <button
             key={item.id}

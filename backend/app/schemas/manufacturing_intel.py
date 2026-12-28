@@ -179,3 +179,39 @@ class CopilotResponse(BaseModel):
         "Read-only copilot grounded strictly in verified factory data. "
         "It cannot modify records, approve work orders, or authorize hazardous work."
     )
+
+
+# ---- 6. Action Dispatch Pack (Human-Approved Vendor RFQ / Customer Notice / Handover) ----
+
+
+class ActionPackRequest(BaseModel):
+    language_code: Literal["en-IN", "hi-IN", "kn-IN"] = "en-IN"
+    machine_code: str | None = None
+    include_audio: bool = False
+    use_translation: bool = True
+
+
+class DispatchMessage(BaseModel):
+    kind: Literal["vendor_rfq", "customer_delay_notice", "shift_handover"]
+    title: str
+    channel_hint: str
+    language_code: str
+    body_text: str
+    translated_by: str = "template"
+    source_refs: list[str] = Field(default_factory=list)
+    requires_human_approval: bool = True
+
+
+class ActionPackResponse(BaseModel):
+    factory_id: str
+    machine_filter: str | None = None
+    language_code: str
+    messages: list[DispatchMessage]
+    audio_base64: str | None = None
+    audio_codec: str = "wav"
+    tts_fallback_used: bool = False
+    safety_notice: str = (
+        "Draft messages only. Human review and approval are REQUIRED before sending "
+        "to any supplier, customer, or shift team. FactoryPilot never auto-sends messages."
+    )
+

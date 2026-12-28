@@ -105,8 +105,8 @@ Consolidates every open breakdown into a single verified causal chain:
 - Prioritized, human-approved recommended actions
 - **6:00 PM Spoken Owner Briefing** (`sarvam-105b-conversations` + `bulbul:v4-flash`)
 
-### Manufacturing Intelligence Hub — 5 Structured Tools (`/api/v1/mfg-intel`)
-Available to **Factory Admin** and **Line Supervisor** under **`Intelligence Hub (5 Tools)`**:
+### Manufacturing Intelligence Hub — 6 Structured Tools (`/api/v1/mfg-intel`)
+Available to **Factory Admin** and **Line Supervisor** under **`Intelligence Hub (6 Tools)`**:
 
 | # | Tool | Endpoint | What It Does | Safety / Honesty Boundary |
 | :- | :--- | :--- | :--- | :--- |
@@ -115,6 +115,7 @@ Available to **Factory Admin** and **Line Supervisor** under **`Intelligence Hub
 | 3 | **Factory Memory Engine** | `POST /api/v1/mfg-intel/memory/ask` | Semantic recall across past breakdown reports, technician repair notes, digitized manuals, and spare-part records (`EmbeddingGemma 2`, keyword fallback). Live verified (`1168ms`). | Cites source IDs, resolutions & parts used; falls back cleanly if embeddings fail. |
 | 4 | **Cost Consequence Simulator** | `POST /api/v1/mfg-intel/simulate` | Side-by-side comparison of **Wait for existing supplier**, **Alternative supplier**, and **Reroute to another available machine** using owner-supplied quotes and configured downtime rates. | Deterministic Python math; flags missing assumptions instead of inventing prices or rates. |
 | 5 | **Multilingual Factory Copilot** | `POST /api/v1/mfg-intel/copilot` | Voice (`Saaras v4`) or text (`EN`/`HI`/`KN`) Q&A routed to safe read-only tools (`top_downtime_machines`, `low_stock_parts`, `financial_impact`, `early_warnings`, `shift_briefing`, `factory_memory`, `connected_impact`) with optional `Bulbul v4-flash` audio. Live verified (`429ms` + `0:29` audio). | Read-only + RBAC tool gating (Operators blocked from financial/executive tools); never modifies records or approves work. |
+| 6 | **Action Dispatch Pack** | `POST /api/v1/mfg-intel/action-pack` | Generates 3 copy-ready operational drafts from live factory state: **Vendor Emergency RFQ**, **Customer Delay Heads-Up**, and **Shift-to-Shift Handover Card** translated via `Mayura v1` (`EN`/`HI`/`KN`) + optional `Bulbul v4-flash` handover voice note. | Human review required — never auto-sends external messages or invents prices/ETAs. |
 
 ---
 
@@ -126,7 +127,7 @@ Available to **Factory Admin** and **Line Supervisor** under **`Intelligence Hub
 | **Sarvam 105B** | `sarvam-105b` / `sarvam-105b-conversations` | Structured extraction, clarification detection, executive insights & 6 PM briefings | Live verified (`412ms–1419ms`, `0` reasoning tokens on `-conversations`) |
 | **Bulbul** | `bulbul:v4-flash` | Spoken operator confirmations & management handover briefings (with text fallback) | Live verified (`985ms–1193ms`) |
 | **EmbeddingGemma 2** | `embeddinggemma-2` | Semantic retrieval across past breakdowns & digitized manuals (`768-dim`, keyword fallback) | Live verified (`626ms–687ms`) |
-| **Sarvam Vision** | `sarvam-vision-v1` | Async Document AI for CNC manuals, schedules, checklists & spare parts (`/doc-ai/v1/job/*`) | Mock-tested *(live PDF upload ready)* |
+| **Sarvam Vision** | `sarvam-vision-v1` | Async Document AI for CNC manuals, schedules, checklists & spare parts (`/doc-ai/v1/job/*`) | Live verified (`1114ms` submit, `4.6s` total) |
 | **Mayura** | `mayura:v1` | Operational translation across 11 Indian languages + English (`modern-colloquial` / `code-mixed`) | Live verified (`920ms–1558ms`) |
 | **Sarvam Prism** | `sarvam-prism` | Calibrated triage, routing & customer sentiment classification (`0` output tokens; **never** safety decisions) | Live verified (`166ms–563ms`) |
 

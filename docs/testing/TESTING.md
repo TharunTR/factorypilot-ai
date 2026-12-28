@@ -41,3 +41,18 @@
 - Prompt injection & duplicate-report resistance tests
 
 *Record only actually executed test results and measured outputs.*
+
+## Day 3–4 Verification (2026-12-27 – 2026-12-28)
+- **Step 1 Hardening + 5-Tool Manufacturing Intelligence Hub (`66f66d5`):**
+  - `ruff check app ../scripts`: **All checks passed**
+  - `pytest`: **31 passed, 1 warning in 22.54s** (added `test_step1_hardening.py`, `test_manufacturing_intel.py`, `conftest.py`)
+  - Frontend `npm run typecheck` + `npm run build`: **Passed (`91 modules`, `3.08s`)**
+  - Live browser check (`Sarvam Live`, 0 console errors, 0 HTTP failures across 50 requests):
+    - `Factory Memory` (`embeddinggemma-2`): **`1168.24ms`**, ranked `BRG-6205` #1 (**66% match**)
+    - `Cost Simulator`: Wait `₹80,850` vs Alt Supplier `₹18,600` vs Reroute `VMC-02` **`LOWEST EST. ₹5,500`**
+    - `Multilingual Factory Copilot`: `low_stock_parts` via `sarvam-105b-conversations` in **`429.22ms`** + playable `0:29` `bulbul:v4-flash` audio
+- **Live Sarvam Vision PDF + AI Eval Suite (`scripts/eval_ai_and_vision.py`, 2026-12-28):**
+  - **`sarvam-vision-v1`:** **PASS** (`1114.01ms` submit, `4.6s` total, `pages_succeeded=1`) — **7/7 Sarvam AI products now live-verified!** Caught and fixed singular `"result"` key extraction bug in `backend/app/api/intelligence.py`.
+  - **`sarvam-105b` (7 cases):** **7/7 passed** (`613ms–1203ms`, including EN/HI/KN/Hinglish/incomplete/unknown machine/prompt injection) — full nuances documented in [AI_EVALUATION.md](AI_EVALUATION.md).
+  - **`sarvam-prism` (3 cases):** **3/3 passed** (`91.7%–95.8%` confidence, `409ms–557ms`).
+- **Docker Compose config:** `docker compose config --quiet` passed (Docker daemon not running locally on Windows during check).
