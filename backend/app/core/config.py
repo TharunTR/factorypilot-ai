@@ -1,5 +1,6 @@
 """Application configuration loaded from environment variables."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -59,7 +60,15 @@ class Settings(BaseSettings):
         return bool(self.sarvam_api_key.strip())
 
     def ensure_local_dirs(self) -> None:
-        Path(self.audio_storage_dir).mkdir(parents=True, exist_ok=True)
+        target = (
+            Path("/tmp/factorypilot-audio")
+            if os.environ.get("VERCEL")
+            else Path(self.audio_storage_dir)
+        )
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
 
 
 @lru_cache
