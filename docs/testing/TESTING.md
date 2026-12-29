@@ -56,3 +56,15 @@
   - **`sarvam-105b` (7 cases):** **7/7 passed** (`613ms–1203ms`, including EN/HI/KN/Hinglish/incomplete/unknown machine/prompt injection) — full nuances documented in [AI_EVALUATION.md](AI_EVALUATION.md).
   - **`sarvam-prism` (3 cases):** **3/3 passed** (`91.7%–95.8%` confidence, `409ms–557ms`).
 - **Docker Compose config:** `docker compose config --quiet` passed (Docker daemon not running locally on Windows during check).
+
+## Day 5 Verification (2026-12-29)
+- **Production Recovery, Quality Holds, Unified Ops, Knowledge & Operator Warnings (`0199502`):**
+  - `ruff check app ..\scripts`: **All checks passed**
+  - `pytest`: **35/35 passed** *(initial run caught `model_copy` dict bug in `update_quality_hold`, fixed and re-verified via `test_ops_recovery.py` — `2 passed in 3.81s`)*
+  - Frontend `npm run typecheck` + `npm run build`: **Passed (`92 modules`, `20.77s`)**
+- **Live Vercel Services Production Verification (`https://factorypilot-ai-nu.vercel.app`, `dpl_7jGyjUzhzNf5LSqaUAqaUgJ7jVpT`):**
+  - `GET /ready` → `{"status":"ready","storage_mode":"in_memory","database":"deferred","sarvam_configured":true}`
+  - Header pill: **`Sarvam Live`** (green)
+  - `POST /api/v1/ai/smoke-test` (`200`): `sarvam-105b` **PASS** (`953.1ms`, `machine=CNC-04, status=STOPPED, symptoms=1`), `bulbul:v4-flash` **PASS** (`2132.78ms`, `291708` base64 WAV chars), `saaras:v4` skipped (requires ≤30s audio upload)
+  - `GET /api/v1/ops-recovery/unified-report?planned_minutes_per_machine=480` (`200`): 4 machine cards (`CNC-04`, `VMC-02`, `LATHE-01`, `HYD-PRESS-01` — `RUNNING`, `100% 480/480m`)
+  - Console errors: **`0`** · HTTP 4xx/5xx responses: **`0`** (28 requests captured)

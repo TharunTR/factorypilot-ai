@@ -45,3 +45,13 @@
 - **Remaining work:** Owner adds `SARVAM_API_KEY` + `SECRET_KEY` in Vercel Dashboard and redeploys, confirms track in dashboard, records 3-min demo video, posts Day 4 update, submits before **2026-12-30 00:00 IST**
 - **Social post evidence:** Drafts prepared in `docs/hackathon/DEMO_AND_SOCIAL_PACK.md` (owner approval required)
 - **Community contribution evidence:** None submitted
+
+## Day 5 — 2026-12-29
+- **Git commit:** `0199502` (`feat: add Production Recovery, Quality Holds, Unified Ops, Knowledge & Operator Warnings`) + Day 5 docs commit
+- **Features implemented:** `/api/v1/ops-recovery` & `OpsRecoveryHub.tsx` (**Production Recovery Coordinator** separating repair completion from production resume with blocker gates, **Quality Hold & Release Intelligence** blocking release when required docs are missing, **Unified Factory Operations Intelligence** with planned vs. actual availability, **Factory Knowledge Intelligence** with source-cited investigation summaries, and **Operational Warning Intelligence** voice/text pre-breakdown observations convertible to inspection requests — explicitly non-sensor); configured `SARVAM_API_KEY` on Vercel production and redeployed (`dpl_7jGyjUzhzNf5LSqaUAqaUgJ7jVpT`)
+- **Sarvam APIs used in code:** All 7 products live-verified (`saaras:v4`, `sarvam-105b` / `sarvam-105b-conversations`, `bulbul:v4-flash`, `sarvam-vision-v1`, `embeddinggemma-2`, `mayura:v1`, `sarvam-prism`)
+- **Tests executed:** `ruff check app ..\scripts` clean; `pytest` **35/35 passed** (fixed `model_copy` dict bug in `update_quality_hold`, re-verified `test_ops_recovery.py` `2 passed in 3.81s`); frontend `typecheck` + `build` passed (`92 modules`, `20.77s`); **Live Vercel production smoke test (`POST /api/v1/ai/smoke-test` → `200`):** `sarvam-105b` PASS (`953.1ms`), `bulbul:v4-flash` PASS (`2132.78ms`, `291708` base64 WAV chars), `3. Unified Ops` `200` with 4 machine cards (`0` console errors, `0` HTTP 4xx/5xx across 28 requests)
+- **Demo evidence:** https://factorypilot-ai-nu.vercel.app (`"sarvam_configured": true`, green `Sarvam Live` badge, screenshot `final_step_14.png`)
+- **Remaining work:** Owner adds `SECRET_KEY` on Vercel, verifies track (`Open Initiative`) in dashboard, records walkthrough video, submits feedback & final form before **2026-12-30 00:00 IST**
+- **Social post evidence:** None submitted (owner approval required)
+- **Community contribution evidence:** None submitted

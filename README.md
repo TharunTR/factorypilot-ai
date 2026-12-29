@@ -2,8 +2,8 @@
 
 **Connected Manufacturing Intelligence Platform** for Indian manufacturing SMEs — powered by **Sarvam AI**.
 
-**Live Demo (Vercel Services — Vite + FastAPI):** https://factorypilot-ai-nu.vercel.app  
-*(Also runnable locally or via Docker Compose — see [How to Run](#how-to-run-step-by-step) below. Note: current cloud demo uses `STORAGE_MODE=in_memory`.)*
+**Live Demo (Vercel Services — Vite + FastAPI, `Sarvam Live`):** https://factorypilot-ai-nu.vercel.app  
+*(Verified live on `2026-12-29`: `GET /ready` → `"sarvam_configured": true`, live smoke test `sarvam-105b` `953.1ms`, `bulbul:v4-flash` `2132.78ms`, `0` console/HTTP errors. Also runnable locally or via Docker Compose. Note: current cloud demo uses `STORAGE_MODE=in_memory`.)*
 
 > **Core Chain:** `Machine problem → maintenance workflow → spare-part availability → procurement impact → production delay → financial impact → management action`  
 > Plus customer demand and quality feedback connected directly back to production and maintenance decisions.
@@ -57,7 +57,7 @@ Indian manufacturing SMEs (CNC machining centers, fabrication units, auto-compon
 - **AI never authorizes safety or approvals** — server-side RBAC (`403`) and state machine (`409`) enforce human control, with non-safety disclaimers on every Prism classification.
 - **Graceful fallbacks everywhere** — manual reporting, text fallback for TTS, keyword fallback for embeddings, and deterministic summaries if an API is down.
 - **Honest data policy** — demo rows load only via the explicit `Load Demo Sample Data` button (`DEMO SAMPLE DATA`); zero fabricated savings or fake testimonials.
-- **Verified against real live APIs** — caught and fixed `saaras:v4` JSON-array `keyterms` encoding and `sarvam-105b` reasoning-budget exhaustion in live tests (`31/31` pytest passing, plus live browser verification of `embeddinggemma-2`, `sarvam-105b-conversations`, and `bulbul:v4-flash`).
+- **Verified against real live APIs** — caught and fixed `saaras:v4` JSON-array `keyterms` encoding, `sarvam-105b` reasoning-budget exhaustion, and `sarvam-vision-v1` singular `"result"` key (`35/35` pytest passing, plus live browser verification on local & Vercel production).
 - **Hardened multi-factory isolation & API protection** — auth + sliding-window rate limiting on `/api/v1/ai/*` and `/auth/login`, `fid`/`role` token claim cross-checks, strict `factory_id` scoping across `/ops/*`, `/command-center`, and `/mfg-intel/*`, atomic `parts_used` stock checks with `SEND_BACK` reversal, and deduplicated PO exposure.
 
 > Full breakdown: [docs/product/USE_CASE_AND_VALUE.md](docs/product/USE_CASE_AND_VALUE.md)
@@ -178,18 +178,18 @@ After connecting the full chain, **no further feature expansion**. Engineering c
 ```text
 factorypilot-ai/
 ├── backend/app/
-│   ├── api/                 # auth, machines, work_orders, analytics, command_center, manufacturing_intel, intelligence, operations_intel, ai
+│   ├── api/                 # auth, machines, work_orders, analytics, command_center, manufacturing_intel, ops_recovery, intelligence, operations_intel, ai
 │   ├── core/                # config, logging, security (scrypt + HMAC JWT), rate_limit
 │   ├── integrations/sarvam/ # client, errors, stt, llm, tts, vision, embeddings, translate, prism
 │   ├── repositories/        # in-memory store (swap-ready for PostgreSQL)
-│   ├── schemas/             # strict Pydantic v2 models (domain, ai, intelligence, operations_intel, manufacturing_intel)
-│   ├── services/            # command_center, impact_report, early_warnings, factory_memory, cost_simulator, copilot, cost_saver, operations_math
+│   ├── schemas/             # strict Pydantic v2 models (domain, ai, intelligence, operations_intel, manufacturing_intel, ops_recovery)
+│   ├── services/            # command_center, impact_report, early_warnings, factory_memory, cost_simulator, copilot, action_pack, ops_recovery, cost_saver, operations_math
 │   ├── workflows/           # backend-enforced work-order state machine
-│   └── tests/               # Pytest unit & integration tests (31 passing)
+│   └── tests/               # Pytest unit & integration tests (35 passing)
 ├── frontend/src/
 │   ├── app/                 # App shell, Role Entry, EN/HI/KN switcher, QR deep-link
 │   ├── components/          # VoiceRecorder, SmartAssistStrip, ShiftBriefingCard, MachineQRModal
-│   └── features/            # operator, supervisor, technician, admin (CommandCenter, ExecutiveSuite), manufacturing-intel (5-Tool Hub), intelligence
+│   └── features/            # operator, supervisor, technician, admin, manufacturing-intel (6-Tool Hub), ops-recovery (5-Tab Suite), intelligence
 ├── docs/                    # PRD, architecture, Sarvam spec, testing, security, hackathon checklists
 ├── scripts/                 # test_sarvam_api.py, test_live_workflow.py
 └── docker-compose.yml

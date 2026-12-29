@@ -1,7 +1,8 @@
 # Development Status — FactoryPilot AI
 
-**Last Updated:** 2026-12-28 (IST) — **7/7 Sarvam AI Products Live Verified** · Ready for Live Deploy & Submission  
-**Current Phase:** Connected Manufacturing Intelligence Platform + 5-Tool Intelligence Hub + Hardened Auth/Isolation
+**Last Updated:** 2026-12-29 (IST) — **`Sarvam Live` Verified on Production Vercel** · **35/35 Tests Passing**  
+**Current Phase:** Connected Manufacturing Intelligence Platform + 6-Tool Intelligence Hub + 5-Module Recovery & Quality Suite  
+**Live Demo:** https://factorypilot-ai-nu.vercel.app (`"sarvam_configured": true`, Vercel Services — Vite + FastAPI)
 
 ## Feature Freeze Notice
 All core features and causal connections are complete:
@@ -30,6 +31,6 @@ Per project owner decision: **no database in the initial phase**. Persistence us
 | M3 — Manual Workflow | Completed | Full Breakdown-to-Resolution with manual fallback when AI fails (`16/16 pytest` clean) |
 | M4 — Sarvam Integration | Live Verified (all 3 APIs + E2E) | Saaras v4, Sarvam 105B, Bulbul v4-flash + exact-hash cache verified live (`test_live_workflow.py` passed) |
 | M5 — Complete Frontend | Complete (UI Verified Live) | Role Entry + `EN`/`HI`/`KN` switcher, voice-first `OperatorView`, unified `SmartAssistStrip` inside `SupervisorView` & `TechnicianView` (Prism triage + EmbeddingGemma 2 similar issues + Mayura inline translate), `AdminView` (**Executive Suite**: Inflation & Margin Shield, Inventory & Job Risk cross-linked to breakdowns, Customer Trends & Sentiment via Sarvam Prism; QR stickers; spoken briefing; CSV export) |
-| M6 — Reliability & Evaluation | Not Started | Security, RBAC, prompt-injection, multilingual AI evaluation |
-| M7 — Deployment & Submission | Not Started | Live demo, Docker verification, README, video, submission |
+| M6 — Reliability & Evaluation | Complete (Baseline Verified) | `35/35 pytest` clean; Step 1 auth/rate-limit/isolation hardening; live `eval_ai_and_vision.py` (Vision PASS, 105B 7/7, Prism 3/3) |
+| M7 — Deployment & Submission | Live Deployed (`Sarvam Live`) | Production live at https://factorypilot-ai-nu.vercel.app (`0199502`); pending owner `SECRET_KEY`, video, dashboard track confirmation & final form |
 | M8 — Persistence & Commercial Pilot | Deferred | Add SQLite/PostgreSQL + Alembic + real workshop pilot |
