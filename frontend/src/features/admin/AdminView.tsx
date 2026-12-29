@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MachineQRModal } from "../../components/MachineQRModal";
 import { IntelligencePanel } from "../intelligence/IntelligencePanel";
 import { ManufacturingIntelHub } from "../manufacturing-intel/ManufacturingIntelHub";
+import { OpsRecoveryHub } from "../ops-recovery/OpsRecoveryHub";
 import { CommandCenterView } from "./CommandCenterView";
 import { ExecutiveSuite } from "./ExecutiveSuite";
 import type { UiLang } from "../../utils/i18n";
@@ -15,6 +16,7 @@ import type {
   AuditEventPublic,
   MachinePublic,
   OperationalSummary,
+  WorkOrderPublic,
 } from "../../types/system";
 import { SarvamTestPanel } from "../operator/SarvamTestPanel";
 
@@ -22,6 +24,7 @@ interface AdminViewProps {
   token: string;
   lang: UiLang;
   machines: MachinePublic[];
+  workOrders: WorkOrderPublic[];
   summary: OperationalSummary | null;
   sarvamConfigured: boolean | null;
   onRefresh: () => Promise<void>;
@@ -31,12 +34,20 @@ export function AdminView({
   token,
   lang,
   machines,
+  workOrders,
   summary: _summary,
   sarvamConfigured,
   onRefresh,
 }: AdminViewProps) {
   const [subTab, setSubTab] = useState<
-    "command" | "mfg_intel" | "executive" | "machines" | "intelligence" | "audit" | "diagnostics"
+    | "command"
+    | "recovery_quality"
+    | "mfg_intel"
+    | "executive"
+    | "machines"
+    | "intelligence"
+    | "audit"
+    | "diagnostics"
   >("command");
   const [rateDrafts, setRateDrafts] = useState<Record<string, string>>({});
   const [audits, setAudits] = useState<AuditEventPublic[]>([]);
@@ -101,6 +112,7 @@ export function AdminView({
       <div className="flex flex-wrap gap-2">
         {[
           { id: "command", label: "Command Center" },
+          { id: "recovery_quality", label: "Recovery & Quality" },
           { id: "mfg_intel", label: "Intelligence Hub (6 Tools)" },
           { id: "executive", label: "Margin, Inventory & Trends" },
           { id: "machines", label: `Machines & Rates (${machines.length})` },
@@ -136,6 +148,16 @@ export function AdminView({
 
       {subTab === "command" && (
         <CommandCenterView token={token} onNavigateTab={(t) => setSubTab(t)} />
+      )}
+
+      {subTab === "recovery_quality" && (
+        <OpsRecoveryHub
+          token={token}
+          machines={machines}
+          workOrders={workOrders}
+          lang={lang}
+          onRefresh={onRefresh}
+        />
       )}
 
       {subTab === "mfg_intel" && (

@@ -120,6 +120,17 @@ Available to **Factory Admin** and **Line Supervisor** under **`Intelligence Hub
 | 5 | **Multilingual Factory Copilot** | `POST /api/v1/mfg-intel/copilot` | Voice (`Saaras v4`) or text (`EN`/`HI`/`KN`) Q&A routed to safe read-only tools (`top_downtime_machines`, `low_stock_parts`, `financial_impact`, `early_warnings`, `shift_briefing`, `factory_memory`, `connected_impact`) with optional `Bulbul v4-flash` audio. Live verified (`429ms` + `0:29` audio). | Read-only + RBAC tool gating (Operators blocked from financial/executive tools); never modifies records or approves work. |
 | 6 | **Action Dispatch Pack** | `POST /api/v1/mfg-intel/action-pack` | Generates 3 copy-ready operational drafts from live factory state: **Vendor Emergency RFQ**, **Customer Delay Heads-Up**, and **Shift-to-Shift Handover Card** translated via `Mayura v1` (`EN`/`HI`/`KN`) + optional `Bulbul v4-flash` handover voice note. | Human review required — never auto-sends external messages or invents prices/ETAs. |
 
+### Production Recovery, Quality Holds & Pre-Breakdown Warnings (`/api/v1/ops-recovery`)
+Available under **`Recovery & Quality`** (**Factory Admin** & **Line Supervisor** get all 5 tabs; **Operator** gets voice/text **Pre-Breakdown Warning Log**):
+
+| # | Capability | Endpoints | What It Solves |
+| :- | :--- | :--- | :--- |
+| 1 | **Production Recovery Coordinator** *(P1)* | `GET/POST /recovery`, `POST /recovery/{id}/blockers`, `PATCH .../blockers/{bid}`, `POST /recovery/{id}/resume` | Tracks **repair completion separately from production resumption**; blocks early resume when `MATERIAL`/`TOOLING`/`INSPECTION`/`OPERATOR`/`APPROVAL` blockers are open; computes `repair_duration_minutes`, `post_repair_recovery_delay_minutes`, and `total_breakdown_to_recovery_minutes`. |
+| 2 | **Quality Hold & Release Intelligence** | `GET/POST /quality-holds`, `PATCH /quality-holds/{id}`, `POST .../release` | Tracks inspected / accepted / rework / rejected quantities, required inspection docs checklist, automatic `missing_docs` detection, and **blocks release (HTTP 409)** until all docs are complete & authorized personnel approve. |
+| 3 | **Unified Factory Operations Intelligence** | `GET /unified-report` | Connects machine availability, open recovery blockers, quality holds, recurring stoppage categories, and planned vs. actual available minutes with evidence IDs. |
+| 4 | **Factory Knowledge Intelligence** | `POST /knowledge-investigate` | Searches breakdowns by symptom, retrieves corrective actions, manual references, repeated failure counts, and source-cited investigation summaries. |
+| 5 | **Operational Warning Intelligence** | `GET/POST /observations`, `POST /observations/{id}/create-inspection` | Voice/text pre-breakdown operator observations (sound, vibration, temp, performance, leak), repeat-pattern detection, historical comparison, and 1-click conversion into a human-reviewed inspection request. **Not sensor-based predictive maintenance.** |
+
 ---
 
 ## Sarvam AI Integration (7 Verified Products)

@@ -155,6 +155,9 @@ class InMemoryFactoryStore:
         self.inventory_items: dict[str, InventoryItemPublic] = {}
         self.production_jobs: dict[str, ProductionJobPublic] = {}
         self.customer_feedback: dict[str, CustomerFeedbackPublic] = {}
+        self.recovery_records: dict[str, Any] = {}
+        self.quality_holds: dict[str, Any] = {}
+        self.observations: dict[str, Any] = {}
         self.audit_events: list[AuditEventPublic] = []
         self._seed(demo_password or get_settings().demo_user_password)
 

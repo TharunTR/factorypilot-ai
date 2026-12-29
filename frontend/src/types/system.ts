@@ -437,3 +437,133 @@ export interface ActionPackResponse {
   tts_fallback_used: boolean;
   safety_notice: string;
 }
+
+// ---- Production Recovery, Quality Holds, Unified Ops, Knowledge & Warnings ----
+
+export interface RecoveryBlocker {
+  id: string;
+  category: "MATERIAL" | "TOOLING" | "INSPECTION" | "OPERATOR" | "APPROVAL" | "OTHER";
+  description: string;
+  owner_name: string;
+  owner_role: string;
+  status: "OPEN" | "RESOLVED";
+  resolution_note: string;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface ProductionRecoveryRecord {
+  id: string;
+  factory_id: string;
+  work_order_id: string;
+  machine_id: string | null;
+  machine_code: string | null;
+  affected_job_codes: string[];
+  status: "AWAITING_REPAIR" | "BLOCKED_AFTER_REPAIR" | "PRODUCTION_RESUMED";
+  breakdown_reported_at: string;
+  repair_completed_at: string | null;
+  production_resumed_at: string | null;
+  repair_duration_minutes: number | null;
+  post_repair_recovery_delay_minutes: number | null;
+  total_breakdown_to_recovery_minutes: number | null;
+  open_blocker_count: number;
+  blockers: RecoveryBlocker[];
+  notes: string;
+}
+
+export interface QualityDocItem {
+  doc_name: string;
+  completed: boolean;
+  reference_note: string;
+}
+
+export interface QualityHoldRecord {
+  id: string;
+  factory_id: string;
+  job_code: string;
+  product_name: string;
+  hold_reason: string;
+  status: "HOLD" | "READY_FOR_RELEASE" | "RELEASED";
+  inspected_qty: number;
+  accepted_qty: number;
+  rework_qty: number;
+  rejected_qty: number;
+  docs: QualityDocItem[];
+  missing_docs: string[];
+  inspection_notes: string;
+  held_by: string;
+  released_by: string | null;
+  release_notes: string | null;
+  created_at: string;
+  released_at: string | null;
+}
+
+export interface MachineOpsStatus {
+  machine_id: string;
+  machine_code: string;
+  name: string;
+  operational_status: string;
+  availability_status: "RUNNING" | "DOWN_MAINTENANCE" | "BLOCKED_RECOVERY";
+  open_work_orders: number;
+  active_recovery_blockers: number;
+  active_quality_holds: number;
+  planned_minutes: number;
+  measured_downtime_minutes: number;
+  actual_available_minutes: number;
+  availability_percent: number | null;
+  evidence_ids: string[];
+}
+
+export interface UnifiedOpsReport {
+  factory_id: string;
+  planned_minutes_per_machine: number;
+  machines: MachineOpsStatus[];
+  recurring_stoppage_categories: Array<{ category: string; count: number }>;
+  total_open_blockers: number;
+  total_quality_holds_active: number;
+  total_operator_warnings: number;
+  avg_post_repair_delay_minutes: number | null;
+  evidence_summary: string[];
+  note: string;
+}
+
+export interface KnowledgeInvestigateResponse {
+  symptom_query: string;
+  machine_code: string | null;
+  repeated_failure_count: number;
+  previous_corrective_actions: string[];
+  manual_references: string[];
+  evidence_ids: string[];
+  hits: FactoryMemoryHit[];
+  investigation_summary: string;
+  llm_model: string;
+  fallback_used: boolean;
+  note: string;
+}
+
+export interface OperatorObservationRecord {
+  id: string;
+  factory_id: string;
+  machine_id: string;
+  machine_code: string;
+  reporter_id: string;
+  reporter_name: string;
+  observation_type: "SOUND" | "VIBRATION" | "TEMPERATURE" | "PERFORMANCE" | "LEAK" | "OTHER";
+  symptom_text: string;
+  input_mode: "TEXT" | "VOICE";
+  language_code: string;
+  perceived_severity: "LOW" | "MEDIUM" | "HIGH";
+  pattern_count_on_machine: number;
+  pattern_alert: boolean;
+  related_historical_wo_ids: string[];
+  linked_work_order_id: string | null;
+  observed_at: string;
+}
+
+export interface OperationalWarningsResponse {
+  factory_id: string;
+  total_observations: number;
+  pattern_alerts: string[];
+  observations: OperatorObservationRecord[];
+  methodology_note: string;
+}

@@ -241,6 +241,7 @@ export function App() {
             token={token}
             lang={lang}
             machines={machines}
+            workOrders={workOrders}
             summary={summary}
             sarvamConfigured={status ? status.sarvam_configured : null}
             onRefresh={refresh}

@@ -7,11 +7,17 @@ import type {
   EarlyWarningReport,
   ExtractionResponse,
   FactoryMemoryResponse,
+  KnowledgeInvestigateResponse,
   LoginResponse,
   MachinePublic,
   ManualDocumentPublic,
   OperationalSummary,
+  OperationalWarningsResponse,
+  OperatorObservationRecord,
   PrismClassifyResponse,
+  ProductionRecoveryRecord,
+  QualityDocItem,
+  QualityHoldRecord,
   ReadinessStatus,
   SemanticSearchResponse,
   ShiftBriefingResponse,
@@ -21,6 +27,7 @@ import type {
   SystemStatus,
   TranscriptionResponse,
   TranslateResponse,
+  UnifiedOpsReport,
   UserPublic,
   WorkOrderCreateResponse,
   WorkOrderPublic,
@@ -413,6 +420,176 @@ export async function generateActionPack(
     }),
   });
   return parseResponse<ActionPackResponse>(res);
+}
+
+// ---- Production Recovery, Quality Holds, Unified Ops, Knowledge & Warnings ----
+
+export async function listRecoveryRecords(token: string): Promise<ProductionRecoveryRecord[]> {
+  const res = await fetch(`${API_BASE_URL}/ops-recovery/recovery`, {
+    headers: authHeaders(token),
+  });
+  return parseResponse<ProductionRecoveryRecord[]>(res);
+}
+
+export async function createRecoveryRecord(
+  token: string,
+  body: Record<string, unknown>
+): Promise<ProductionRecoveryRecord> {
+  const res = await fetch(`${API_BASE_URL}/ops-recovery/recovery`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(body),
+  });
+  return parseResponse<ProductionRecoveryRecord>(res);
+}
+
+export async function addRecoveryBlocker(
+  token: string,
+  recoveryId: string,
+  body: Record<string, unknown>
+): Promise<ProductionRecoveryRecord> {
+  const res = await fetch(`${API_BASE_URL}/ops-recovery/recovery/${recoveryId}/blockers`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(body),
+  });
+  return parseResponse<ProductionRecoveryRecord>(res);
+}
+
+export async function updateRecoveryBlocker(
+  token: string,
+  recoveryId: string,
+  blockerId: string,
+  status: "OPEN" | "RESOLVED",
+  resolutionNote = ""
+): Promise<ProductionRecoveryRecord> {
+  const res = await fetch(
+    `${API_BASE_URL}/ops-recovery/recovery/${recoveryId}/blockers/${blockerId}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeaders(token) },
+      body: JSON.stringify({ status, resolution_note: resolutionNote }),
+    }
+  );
+  return parseResponse<ProductionRecoveryRecord>(res);
+}
+
+export async function resumeRecoveryProduction(
+  token: string,
+  recoveryId: string,
+  notes = "",
+  force = false
+): Promise<ProductionRecoveryRecord> {
+  const res = await fetch(`${API_BASE_URL}/ops-recovery/recovery/${recoveryId}/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({ notes, force_resume_with_open_blockers: force }),
+  });
+  return parseResponse<ProductionRecoveryRecord>(res);
+}
+
+export async function listQualityHolds(token: string): Promise<QualityHoldRecord[]> {
+  const res = await fetch(`${API_BASE_URL}/ops-recovery/quality-holds`, {
+    headers: authHeaders(token),
+  });
+  return parseResponse<QualityHoldRecord[]>(res);
+}
+
+export async function createQualityHold(
+  token: string,
+  body: Record<string, unknown>
+): Promise<QualityHoldRecord> {
+  const res = await fetch(`${API_BASE_URL}/ops-recovery/quality-holds`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(body),
+  });
+  return parseResponse<QualityHoldRecord>(res);
+}
+
+export async function updateQualityHoldDocs(
+  token: string,
+  holdId: string,
+  docs: QualityDocItem[]
+): Promise<QualityHoldRecord> {
+  const res = await fetch(`${API_BASE_URL}/ops-recovery/quality-holds/${holdId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({ docs }),
+  });
+  return parseResponse<QualityHoldRecord>(res);
+}
+
+export async function releaseQualityHold(
+  token: string,
+  holdId: string,
+  releaseNotes: string
+): Promise<QualityHoldRecord> {
+  const res = await fetch(`${API_BASE_URL}/ops-recovery/quality-holds/${holdId}/release`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({ release_notes: releaseNotes }),
+  });
+  return parseResponse<QualityHoldRecord>(res);
+}
+
+export async function getUnifiedOpsReport(
+  token: string,
+  plannedMinutes = 480
+): Promise<UnifiedOpsReport> {
+  const res = await fetch(
+    `${API_BASE_URL}/ops-recovery/unified-report?planned_minutes_per_machine=${plannedMinutes}`,
+    { headers: authHeaders(token) }
+  );
+  return parseResponse<UnifiedOpsReport>(res);
+}
+
+export async function investigateKnowledge(
+  token: string,
+  symptomQuery: string,
+  machineId?: string,
+  languageCode: "en-IN" | "hi-IN" | "kn-IN" = "en-IN"
+): Promise<KnowledgeInvestigateResponse> {
+  const res = await fetch(`${API_BASE_URL}/ops-recovery/knowledge-investigate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({
+      symptom_query: symptomQuery,
+      machine_id: machineId || null,
+      language_code: languageCode,
+    }),
+  });
+  return parseResponse<KnowledgeInvestigateResponse>(res);
+}
+
+export async function listObservations(token: string): Promise<OperationalWarningsResponse> {
+  const res = await fetch(`${API_BASE_URL}/ops-recovery/observations`, {
+    headers: authHeaders(token),
+  });
+  return parseResponse<OperationalWarningsResponse>(res);
+}
+
+export async function createObservation(
+  token: string,
+  body: Record<string, unknown>
+): Promise<OperatorObservationRecord> {
+  const res = await fetch(`${API_BASE_URL}/ops-recovery/observations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(body),
+  });
+  return parseResponse<OperatorObservationRecord>(res);
+}
+
+export async function createInspectionFromObservation(
+  token: string,
+  obsId: string
+): Promise<WorkOrderPublic> {
+  const res = await fetch(
+    `${API_BASE_URL}/ops-recovery/observations/${obsId}/create-inspection`,
+    { method: "POST", headers: authHeaders(token) }
+  );
+  return parseResponse<WorkOrderPublic>(res);
 }
 
 export async function getOperationalSummary(token: string): Promise<OperationalSummary> {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { VoiceRecorder } from "../../components/VoiceRecorder";
+import { OpsRecoveryHub } from "../ops-recovery/OpsRecoveryHub";
 import {
   correctTranscript,
   createWorkOrder,
@@ -589,6 +590,14 @@ export function OperatorView({
           </ul>
         )}
       </section>
+      {/* Pre-Breakdown Warning Observations (voice/text, non-sensor) */}
+      <OpsRecoveryHub
+        token={token}
+        machines={machines}
+        workOrders={workOrders}
+        lang={lang}
+        operatorOnly
+      />
     </div>
   );
 }
